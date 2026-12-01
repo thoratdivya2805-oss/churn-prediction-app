@@ -95,6 +95,15 @@ results["Risk Level"] = [risk_level(float(p)) for p in probabilities]
 
 st.subheader("🔮 Prediction Results")
 st.dataframe(results, use_container_width=True)
+if st.button("Save Predictions"):
+    save_data = results.copy()
+    save_data["customer_id"] = raw_df.index.astype(str)
+
+    response = supabase.table("predictions").insert(
+        save_data[["customer_id", "churn_prediction", "risk_level"]].to_dict("records")
+    ).execute()
+
+    st.success("Predictions saved successfully!")
 
 total = len(results)
 churn_count = int((predictions == 1).sum())
