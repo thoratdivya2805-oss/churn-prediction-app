@@ -98,6 +98,7 @@ st.dataframe(results, use_container_width=True)
 if st.button("Save Predictions"):
     save_data = results.copy()
     save_data["customer_id"] = raw_df.index.astype(str)
+    st.write("Columns:", save_data.columns.tolist())
 
     response = supabase.table("predictions").insert(
         save_data[["customer_id", "churn_prediction", "risk_level"]].to_dict("records")
