@@ -4,6 +4,11 @@ import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
 from supabase import create_client
+supabase = create_client(
+    st.secrets["SUPABASE_URL"],
+    st.secrets["SUPABASE_KEY"]
+)
+
 ROOT = Path(__file__).resolve().parent
 
 # Support both layouts: model files in the repository root OR in a models/ folder.
