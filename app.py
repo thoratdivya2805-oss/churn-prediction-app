@@ -101,8 +101,9 @@ if st.button("Save Predictions"):
     st.write("Columns:", save_data.columns.tolist())
 
     response = supabase.table("predictions").insert(
-        save_data[["customer_id", "churn_prediction", "risk_level"]].to_dict("records")
-    ).execute()
+        save_data.to_dict("records")
+  
+          ).execute()
 
     st.success("Predictions saved successfully!")
     
