@@ -105,7 +105,7 @@ if st.button("Save Predictions"):
     response = supabase.table("predictions").insert(
         save_data.to_dict("records")
     ).execute()
-      
+st.success("Predictions saved successfully!")
 total = len(results)
 churn_count = int((predictions == 1).sum())
 active_count = total - churn_count
