@@ -101,7 +101,7 @@ if st.button("Save Predictions"):
         "churn_prediction": results["Churn Prediction"].astype(str),
         "risk_level": results["Risk Level"].astype(str)
     })
-response = supabase.table("predictions").insert(
+    response = supabase.table("predictions").insert(
     save_data.to_dict("records"),
     returning="minimal"
 ).execute()
