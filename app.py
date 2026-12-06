@@ -25,7 +25,18 @@ st.set_page_config(page_title="Customer Churn Prediction", page_icon="📊", lay
 st.title("📊 AI-Powered Customer Churn Prediction")
 st.caption("Final-year project prototype | Upload a customer CSV to estimate churn risk.")
 st.warning("Predictions are estimates, not guarantees. Use columns compatible with the training dataset.")
+st.subheader("🏢 Company Portal")
 
+tab1, tab2 = st.tabs(["Login", "Register"])
+
+with tab2:
+    st.subheader("Company Registration")
+
+    company_name = st.text_input("Company Name")
+    owner_name = st.text_input("Owner Name")
+    company_email = st.text_input("Email")
+    company_password = st.text_input("Password", type="password")
+    company_address = st.text_area("Company Address")
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
