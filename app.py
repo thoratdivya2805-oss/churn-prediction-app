@@ -37,6 +37,26 @@ with tab2:
     company_email = st.text_input("Email")
     company_password = st.text_input("Password", type="password")
     company_address = st.text_area("Company Address")
+    if st.button("Register Company"):
+        if company_name and owner_name and company_email and company_password and company_address:
+            try:
+                response = supabase.auth.sign_up({
+                    "email": company_email,
+                    "password": company_password,
+                    "options": {
+                        "data": {
+                            "company_name": company_name,
+                            "owner_name": owner_name,
+                            "company_address": company_address
+                        }
+                    }
+                })
+                st.success("Registration successful! Check your email.")
+
+            except Exception as e:
+                st.error(f"Registration failed: {e}")
+        else:
+            st.warning("Please fill all fields.")
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
