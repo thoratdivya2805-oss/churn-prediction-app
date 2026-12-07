@@ -47,14 +47,15 @@ with tab1:
         except Exception as e:
             st.error(f"Login failed: {e}")
             if st.button("Forgot Password"):
-        if login_email:
-            try:
-                supabase.auth.reset_password_for_email(login_email)
-                st.success("Password reset link sent to your email!")
-            except Exception as e:
-                st.error(f"Password reset failed: {e}")
-        else:
-            st.warning("Please enter your email first.")
+            if login_email:
+                try:
+                    supabase.auth.reset_password_for_email(login_email)
+                    st.success("Password reset link sent to your email!")
+                except Exception as e:
+                    st.error(f"Password reset failed: {e}")
+            else:
+                st.warning("Please enter your email first.")
+    
 with tab2:
     st.subheader("Company Registration")
 
