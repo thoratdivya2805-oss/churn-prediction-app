@@ -28,39 +28,42 @@ st.warning("Predictions are estimates, not guarantees. Use columns compatible wi
 st.subheader("🏢 Company Portal")
 
 tab1, tab2 = st.tabs(["Login", "Register"])
+
 with tab1:
     st.subheader("Company Login")
 
-        login_email = st.text_input("Email", key="login_email")
-        login_password = st.text_input(
-            "Password",
-            type="password",
-            key="login_password"
-        )
+    login_email = st.text_input("Email", key="login_email")
+    login_password = st.text_input(
+        "Password",
+        type="password",
+        key="login_password"
+    )
 
-        if st.button("Login"):
+    if st.button("Login"):
+        if login_email.strip() and login_password:
             try:
                 response = supabase.auth.sign_in_with_password({
                     "email": login_email.strip(),
                     "password": login_password
                 })
                 st.success("Login successful!")
-
             except Exception as e:
                 st.error(f"Login failed: {e}")
+        else:
+            st.warning("Please enter email and password.")
 
-        if st.button("Forgot Password"):
-            if login_email.strip():
-                try:
-                    supabase.auth.reset_password_for_email(
-                        login_email.strip()
-                    )
-                    st.success("Password reset link sent to your email!")
-                except Exception as e:
-                    st.error(f"Password reset failed: {e}")
-            else:
-                st.warning("Please enter your email first.")
-                       
+    if st.button("Forgot Password"):
+        if login_email.strip():
+            try:
+                supabase.auth.reset_password_for_email(
+                    login_email.strip()
+                )
+                st.success("Password reset link sent to your email!")
+            except Exception as e:
+                st.error(f"Password reset failed: {e}")
+        else:
+            st.warning("Please enter your email first.")
+                                
 with tab2:
     st.subheader("Company Registration")
 
