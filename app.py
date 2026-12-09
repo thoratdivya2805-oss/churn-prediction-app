@@ -96,6 +96,30 @@ with tab2:
                 st.error(f"Registration failed: {e}")
         else:
             st.warning("Please fill all fields.")
+with tab3:
+    st.subheader("Reset Password")
+
+    reset_email = st.text_input(
+        "Enter your Email",
+        key="reset_email"
+    )
+
+    if st.button("Send Reset Link"):
+        if reset_email.strip():
+            try:
+                supabase.auth.reset_password_for_email(
+                    reset_email.strip()
+                )
+
+                st.success(
+                    "Reset link sent! Check your email."
+                )
+
+            except Exception as e:
+                st.error(f"Error: {e}")
+
+        else:
+            st.warning("Please enter your email.")
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
