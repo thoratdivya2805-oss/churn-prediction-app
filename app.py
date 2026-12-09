@@ -56,8 +56,12 @@ with tab1:
         if login_email.strip():
             try:
                 supabase.auth.reset_password_for_email(
-                    login_email.strip()
+    login_email.strip(),
+    options={
+        "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
+    }
                 )
+                
                 st.success("Password reset link sent to your email!")
             except Exception as e:
                 st.error(f"Password reset failed: {e}")
