@@ -27,7 +27,7 @@ st.caption("Final-year project prototype | Upload a customer CSV to estimate chu
 st.warning("Predictions are estimates, not guarantees. Use columns compatible with the training dataset.")
 st.subheader("🏢 Company Portal")
 
-tab1, tab2 = st.tabs(["Login", "Register"])
+tab1, tab2, tab3 = st.tabs(["Login", "Register", "Reset Password"])
 
 with tab1:
     st.subheader("Company Login")
