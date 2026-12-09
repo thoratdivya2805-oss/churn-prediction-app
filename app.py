@@ -99,6 +99,61 @@ with tab2:
 with tab3:
     st.subheader("Reset Password")
 
+    params = st.query_params
+    auth_code = params.get("code")
+
+    if auth_code and not st.session_state.get("recovery_verified"):
+
+        try:
+            supabase.auth.exchange_code_for_session(auth_code)
+
+            st.session_state["recovery_verified"] = True
+            st.query_params.clear()
+
+            st.success("Recovery verified! Set your new password.")
+
+        except Exception as e:
+            st.error(f"Recovery failed: {e}")
+
+    if st.session_state.get("recovery_verified"):
+
+        new_password = st.text_input(
+            "New Password",
+            type="password",
+            key="new_password"
+        )
+
+        confirm_password = st.text_input(
+            "Confirm Password",
+            type="password",
+            key="confirm_password"
+        )
+
+        if st.button("Update Password"):
+
+            if len(new_password) < 6:
+                st.error("Password must be at least 6 characters.")
+
+            elif new_password != confirm_password:
+                st.error("Passwords do not match.")
+
+            else:
+                try:
+                    supabase.auth.update_user({
+                        "password": new_password
+                    })
+
+                    st.success("Password updated successfully!")
+                    st.session_state["recovery_verified"] = False
+
+                except Exception as e:
+                    st.error(f"Password update failed: {e}")
+
+    else:
+        st.info("Open the latest Reset Password link from your email.")
+
+    st.divider()
+
     reset_email = st.text_input(
         "Enter your Email",
         key="reset_email"
@@ -108,18 +163,18 @@ with tab3:
         if reset_email.strip():
             try:
                 supabase.auth.reset_password_for_email(
-                    reset_email.strip()
+                    reset_email.strip(),
+                    options={
+                        "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
+                    }
                 )
-
-                st.success(
-                    "Reset link sent! Check your email."
-                )
+                st.success("Reset link sent! Check your email.")
 
             except Exception as e:
                 st.error(f"Error: {e}")
-
         else:
             st.warning("Please enter your email.")
+        
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
