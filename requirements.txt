@@ -3,4 +3,5 @@ pandas
 scikit-learn==1.6.1
 joblib
 matplotlib
-supabase
+supabase==2.34.1
+
