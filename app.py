@@ -126,6 +126,7 @@ with tab2:
                 st.error(f"Registration failed: {e}")
         else:
             st.warning("Please fill all fields.")
+            
 with tab3:
     st.subheader("Reset Password")
 
@@ -135,8 +136,8 @@ with tab3:
     if auth_code and not st.session_state.get("recovery_verified"):
 
         try:
-            supabase.auth.exchange_code_for_session({"auth_code": auth_code})
-            
+            supabase.auth.exchange_code_for_session(auth_code)
+
             st.session_state["recovery_verified"] = True
             st.query_params.clear()
 
@@ -190,6 +191,7 @@ with tab3:
     )
 
     if st.button("Send Reset Link"):
+
         if reset_email.strip():
             try:
                 supabase.auth.reset_password_for_email(
@@ -198,13 +200,15 @@ with tab3:
                         "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
                     }
                 )
+
                 st.success("Reset link sent! Check your email.")
 
             except Exception as e:
                 st.error(f"Error: {e}")
+
         else:
             st.warning("Please enter your email.")
-        
+             
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
