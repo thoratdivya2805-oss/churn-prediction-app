@@ -136,8 +136,8 @@ with tab3:
     if auth_code and not st.session_state.get("recovery_verified"):
 
         try:
-            supabase.auth.exchange_code_for_session(auth_code)
-
+            supabase.auth.exchange_code_for_session({"auth_code": auth_code})
+            
             st.session_state["recovery_verified"] = True
             st.query_params.clear()
 
