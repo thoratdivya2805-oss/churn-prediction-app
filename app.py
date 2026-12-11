@@ -4,7 +4,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 import matplotlib.pyplot as plt
-from supabase import create_client, AuthClientOptions
+from supabase import create_client
 
 supabase = create_client(
     st.secrets["SUPABASE_URL"],
