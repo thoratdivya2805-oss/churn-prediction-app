@@ -12,6 +12,34 @@ supabase = create_client(
     auth=AuthClientOptions(flow_type="implicit")
 )
 
+def capture_recovery_tokens():
+    components.html(
+        """
+        <script>
+        const hash = window.parent.location.hash;
+
+        if (hash && hash.includes("access_token=")) {
+            const params = new URLSearchParams(hash.substring(1));
+
+            const access = params.get("access_token");
+            const refresh = params.get("refresh_token");
+            const type = params.get("type");
+
+            if (access && refresh && type === "recovery") {
+                const url = new URL(window.parent.location.href);
+                url.hash = "";
+                url.searchParams.set("access_token", access);
+                url.searchParams.set("refresh_token", refresh);
+                url.searchParams.set("type", type);
+
+                window.parent.location.replace(url.toString());
+            }
+        }
+        </script>
+        """,
+        height=0
+    )
+    
 ROOT = Path(__file__).resolve().parent
 
 # Support both layouts: model files in the repository root OR in a models/ folder.
