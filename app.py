@@ -5,11 +5,9 @@ import streamlit as st
 import streamlit.components.v1 as components
 import matplotlib.pyplot as plt
 from supabase import create_client
-
 supabase = create_client(
     st.secrets["SUPABASE_URL"],
-    st.secrets["SUPABASE_KEY"],
-    auth=AuthClientOptions(flow_type="implicit")
+    st.secrets["SUPABASE_KEY"]
 )
 
 def capture_recovery_tokens():
