@@ -53,6 +53,7 @@ MODEL_PATH = find_model_file("churn_model.pkl")
 COLUMNS_PATH = find_model_file("model_columns.pkl")
 
 st.set_page_config(page_title="Customer Churn Prediction", page_icon="📊", layout="wide")
+capture_recovery_tokens()
 st.title("📊 AI-Powered Customer Churn Prediction")
 st.caption("Final-year project prototype | Upload a customer CSV to estimate churn risk.")
 st.warning("Predictions are estimates, not guarantees. Use columns compatible with the training dataset.")
