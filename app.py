@@ -3,10 +3,12 @@ import joblib
 import pandas as pd
 import streamlit as st
 import matplotlib.pyplot as plt
-from supabase import create_client
+from supabase import create_client, AuthClientOptions
+
 supabase = create_client(
     st.secrets["SUPABASE_URL"],
-    st.secrets["SUPABASE_KEY"]
+    st.secrets["SUPABASE_KEY"],
+    auth=AuthClientOptions(flow_type="implicit")
 )
 
 ROOT = Path(__file__).resolve().parent
