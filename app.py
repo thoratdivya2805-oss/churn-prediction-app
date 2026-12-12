@@ -204,11 +204,9 @@ if not st.session_state.get("logged_in", False):
     st.info("Please login to access the Company Dashboard.")
     st.stop()
 
-st.sidebar.write(
-    f"Logged in: {st.session_state.get('user_email', '')}"
-)
+st.write(f"Logged in: {st.session_state.get('user_email', '')}")
 
-if st.sidebar.button("Logout"):
+if st.button("🚪 Logout"):
     try:
         supabase.auth.sign_out()
     except Exception:
@@ -217,7 +215,7 @@ if st.sidebar.button("Logout"):
     st.session_state["logged_in"] = False
     st.session_state.pop("user_email", None)
     st.rerun()
-                         
+                               
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
