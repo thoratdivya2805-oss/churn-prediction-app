@@ -199,6 +199,24 @@ with tab3:
                     st.error(f"Password update failed: {e}")
     else:
         st.info("Open the latest password recovery email link.")
+        # Login protection and Logout
+if not st.session_state.get("logged_in", False):
+    st.info("Please login to access the Company Dashboard.")
+    st.stop()
+
+st.sidebar.write(
+    f"Logged in: {st.session_state.get('user_email', '')}"
+)
+
+if st.sidebar.button("Logout"):
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    st.session_state["logged_in"] = False
+    st.session_state.pop("user_email", None)
+    st.rerun()
                          
 @st.cache_resource
 def load_model():
