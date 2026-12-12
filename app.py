@@ -130,28 +130,47 @@ with tab2:
                 st.error(f"Registration failed: {e}")
         else:
             st.warning("Please fill all fields.")
-            
 with tab3:
     st.subheader("Reset Password")
 
+    # Read recovery tokens from URL
     params = st.query_params
-    auth_code = params.get("code")
+    access_token = params.get("recovery_access_token")
+    refresh_token = params.get("recovery_refresh_token")
+    recovery_type = params.get("recovery_type")
 
-    if auth_code and not st.session_state.get("recovery_verified"):
+    # Convert URL fragment into query parameters
+    components.html("""
+    <script>
+    const hash = window.parent.location.hash;
+    if (hash.includes("access_token=") && hash.includes("type=recovery")) {
+        const p = new URLSearchParams(hash.substring(1));
+        const url = new URL(window.parent.location.href);
+        url.hash = "";
+        url.searchParams.set("recovery_access_token", p.get("access_token"));
+        url.searchParams.set("recovery_refresh_token", p.get("refresh_token"));
+        url.searchParams.set("recovery_type", p.get("type"));
+        window.parent.location.replace(url.toString());
+    }
+    </script>
+    """, height=0)
 
+    if (
+        access_token
+        and refresh_token
+        and recovery_type == "recovery"
+        and not st.session_state.get("recovery_verified", False)
+    ):
         try:
-            supabase.auth.exchange_code_for_session({"auth_code": auth_code})
-            
+            supabase.auth.set_session(access_token, refresh_token)
             st.session_state["recovery_verified"] = True
             st.query_params.clear()
-
             st.success("Recovery verified! Set your new password.")
-
+            st.rerun()
         except Exception as e:
             st.error(f"Recovery failed: {e}")
 
-    if st.session_state.get("recovery_verified"):
-
+    if st.session_state.get("recovery_verified", False):
         new_password = st.text_input(
             "New Password",
             type="password",
@@ -165,54 +184,22 @@ with tab3:
         )
 
         if st.button("Update Password"):
-
             if len(new_password) < 6:
                 st.error("Password must be at least 6 characters.")
-
             elif new_password != confirm_password:
                 st.error("Passwords do not match.")
-
             else:
                 try:
-                    supabase.auth.update_user({
-                        "password": new_password
-                    })
-
+                    supabase.auth.update_user({"password": new_password})
                     st.success("Password updated successfully!")
                     st.session_state["recovery_verified"] = False
-
+                    supabase.auth.sign_out()
+                    st.rerun()
                 except Exception as e:
                     st.error(f"Password update failed: {e}")
-
     else:
-        st.info("Open the latest Reset Password link from your email.")
-
-    st.divider()
-
-    reset_email = st.text_input(
-        "Enter your Email",
-        key="reset_email"
-    )
-
-    if st.button("Send Reset Link"):
-
-        if reset_email.strip():
-            try:
-                supabase.auth.reset_password_for_email(
-                    reset_email.strip(),
-                    options={
-                        "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
-                    }
-                )
-
-                st.success("Reset link sent! Check your email.")
-
-            except Exception as e:
-                st.error(f"Error: {e}")
-
-        else:
-            st.warning("Please enter your email.")
-             
+        st.info("Open the latest password recovery email link.")
+                         
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
