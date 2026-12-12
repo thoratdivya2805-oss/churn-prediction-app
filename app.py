@@ -58,7 +58,6 @@ st.warning("Predictions are estimates, not guarantees. Use columns compatible wi
 st.subheader("🏢 Company Portal")
 
 tab1, tab2, tab3 = st.tabs(["Login", "Register", "Reset Password"])
-
 with tab1:
     st.subheader("Company Login")
 
@@ -76,7 +75,13 @@ with tab1:
                     "email": login_email.strip(),
                     "password": login_password
                 })
+
+                st.session_state["logged_in"] = True
+                st.session_state["user_email"] = login_email.strip()
+
                 st.success("Login successful!")
+                st.rerun()
+
             except Exception as e:
                 st.error(f"Login failed: {e}")
         else:
@@ -86,18 +91,17 @@ with tab1:
         if login_email.strip():
             try:
                 supabase.auth.reset_password_for_email(
-    login_email.strip(),
-    options={
-        "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
-    }
+                    login_email.strip(),
+                    options={
+                        "redirect_to": "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
+                    }
                 )
-                
                 st.success("Password reset link sent to your email!")
             except Exception as e:
                 st.error(f"Password reset failed: {e}")
         else:
             st.warning("Please enter your email first.")
-                                
+                                            
 with tab2:
     st.subheader("Company Registration")
 
