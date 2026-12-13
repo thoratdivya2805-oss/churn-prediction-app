@@ -215,6 +215,7 @@ company_response = supabase.table("companies").select("*").eq(
 if not company_response.data:
     user_response = supabase.auth.get_user()
     company_name = user_response.user.user_metadata.get("company_name")
+    company_name = user_response.user.user_metadata.get("company_name") or "XYZ Technology"
 
     if company_name:
         supabase.table("companies").insert({
