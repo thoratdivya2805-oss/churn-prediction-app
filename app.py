@@ -228,7 +228,7 @@ if not company_response.data:
     }).execute()
 
     st.success("Company registered successfully!")
-
+    
 if st.button("🚪 Logout"):
     try:
         supabase.auth.sign_out()
@@ -238,12 +238,13 @@ if st.button("🚪 Logout"):
     st.session_state["logged_in"] = False
     st.session_state.pop("user_email", None)
     st.session_state.pop("user_id", None)
-st.session_state.pop("user_metadata", None)
-st.session_state.pop("supabase_access_token", None)
-st.session_state.pop("supabase_refresh_token", None)
-st.session_state.pop("company_id", None)
+    st.session_state.pop("user_metadata", None)
+    st.session_state.pop("supabase_access_token", None)
+    st.session_state.pop("supabase_refresh_token", None)
+    st.session_state.pop("company_id", None)
+
     st.rerun()
-                               
+                              
 @st.cache_resource
 def load_model():
     if MODEL_PATH is None or COLUMNS_PATH is None:
