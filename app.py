@@ -86,6 +86,8 @@ with tab1:
                     "email": login_email.strip(),
                     "password": login_password
                 })
+                st.session_state["supabase_access_token"] = response.session.access_token
+st.session_state["supabase_refresh_token"] = response.session.refresh_token
 
                 st.session_state["logged_in"] = True
                 st.session_state["user_id"] = response.user.id
