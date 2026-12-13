@@ -13,12 +13,12 @@ if (
     st.session_state.get("supabase_access_token")
     and st.session_state.get("supabase_refresh_token")
 ):
-    try: 
-          supabase.auth.set_session(
-            st.session_state["supabase_access_token"],
-            st.session_state["supabase_refresh_token"]
-        )
-    except Exception:
+    try:
+    supabase.auth.set_session(
+        st.session_state["supabase_access_token"],
+        st.session_state["supabase_refresh_token"]
+    )
+except Exception:
         st.session_state["logged_in"] = False
 
 def capture_recovery_tokens():
