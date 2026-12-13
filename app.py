@@ -14,12 +14,14 @@ if (
     and st.session_state.get("supabase_refresh_token")
 ):
     try:
-    supabase.auth.set_session(
-        st.session_state["supabase_access_token"],
-        st.session_state["supabase_refresh_token"]
-    )
-except Exception:
+        supabase.auth.set_session(
+            st.session_state["supabase_access_token"],
+            st.session_state["supabase_refresh_token"]
+        )
+    except Exception:
         st.session_state["logged_in"] = False
+        st.session_state.pop("supabase_access_token", None)
+        st.session_state.pop("supabase_refresh_token", None)
 
 def capture_recovery_tokens():
     components.html(
