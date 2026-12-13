@@ -206,6 +206,22 @@ if not st.session_state.get("logged_in", False):
     st.stop()
 
 st.write(f"Logged in: {st.session_state.get('user_email', '')}")
+user_id = st.session_state.get("user_id")
+
+company_response = supabase.table("companies").select("*").eq(
+    "owner_id", user_id
+).execute()
+
+if not company_response.data:
+    user_response = supabase.auth.get_user()
+    company_name = user_response.user.user_metadata.get("company_name")
+
+    if company_name:
+        supabase.table("companies").insert({
+            "company_name": company_name,
+            "owner_id": user_id
+        }).execute()
+        st.success("Company registered successfully!")
 
 if st.button("🚪 Logout"):
     try:
