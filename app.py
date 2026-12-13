@@ -77,6 +77,7 @@ with tab1:
                 })
 
                 st.session_state["logged_in"] = True
+                st.session_state["user_id"] = response.user.id
                 st.session_state["user_email"] = login_email.strip()
 
                 st.success("Login successful!")
