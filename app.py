@@ -7,6 +7,311 @@ import streamlit.components.v1 as components
 import matplotlib.pyplot as plt
 from supabase import create_client
 
+# PAGE CONFIGURATION
+st.set_page_config(
+    page_title="AI Customer Churn SaaS",
+    page_icon="📊",
+    layout="wide"
+)
+
+# PROFESSIONAL DESIGN
+st.markdown("""
+<style>
+.stApp {
+    background-color: #0E1117;
+}
+[data-testid="stSidebar"] {
+    background-color: #161B22;
+}
+[data-testid="stMetric"] {
+    background-color: #1C2533;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #303B4B;
+}
+h1, h2, h3 {
+    color: #58A6FF;
+}
+.stButton button, .stDownloadButton button {
+    border-radius: 8px;
+    font-weight: bold;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# SUPABASE CONNECTION
+supabase = create_client(
+    st.secrets["SUPABASE_URL"],
+    st.secrets["SUPABASE_KEY"]
+)
+
+# RESTORE SESSION
+if st.session_state.get("recovery_verified"):
+    access_token = st.session_state.get("recovery_access_token")
+    refresh_token = st.session_state.get("recovery_refresh_token")
+else:
+    access_token = st.session_state.get("supabase_access_token")
+    refresh_token = st.session_state.get("supabase_refresh_token")
+
+if access_token and refresh_token:
+    try:
+        supabase.auth.set_session(access_token, refresh_token)
+    except Exception:
+        if st.session_state.get("recovery_verified"):
+            st.session_state["recovery_verified"] = False
+            st.session_state.pop("recovery_access_token", None)
+            st.session_state.pop("recovery_refresh_token", None)
+        else:
+            st.session_state["logged_in"] = False
+            st.session_state.pop("supabase_access_token", None)
+            st.session_state.pop("supabase_refresh_token", None)
+
+# PASSWORD RECOVERY LINK
+def capture_recovery_tokens():
+    components.html(
+        """
+        <script>
+        const hash = window.parent.location.hash;
+
+        if (hash && hash.includes("access_token=")) {
+            const params = new URLSearchParams(hash.substring(1));
+            const access = params.get("access_token");
+            const refresh = params.get("refresh_token");
+            const type = params.get("type");
+
+            if (access && refresh && type === "recovery") {
+                const url = new URL(window.parent.location.href);
+                url.hash = "";
+                url.searchParams.set("recovery_access_token", access);
+                url.searchParams.set("recovery_refresh_token", refresh);
+                url.searchParams.set("recovery_type", type);
+                window.parent.location.replace(url.toString());
+            }
+        }
+        </script>
+        """,
+        height=0
+    )
+
+capture_recovery_tokens()
+
+# MODEL FILE PATHS
+ROOT = Path(__file__).resolve().parent
+
+def find_model_file(filename):
+    for candidate in (
+        ROOT / filename,
+        ROOT / "models" / filename
+    ):
+        if candidate.exists():
+            return candidate
+    return None
+
+MODEL_PATH = find_model_file("churn_model.pkl")
+COLUMNS_PATH = find_model_file("model_columns.pkl")
+
+# APP HEADER
+st.title("📊 AI-Powered Customer Churn Prediction")
+st.caption("Smart SaaS Platform | Customer Retention Analytics")
+st.divider()
+
+# LOGIN / REGISTER / RESET PASSWORD
+if not st.session_state.get("logged_in", False):
+
+    st.subheader("🏢 Company Portal")
+
+    tab1, tab2, tab3 = st.tabs([
+        "Login",
+        "Register",
+        "Reset Password"
+    ])
+
+    # LOGIN
+    with tab1:
+        st.subheader("Company Login")
+
+        login_email = st.text_input(
+            "Email",
+            key="login_email"
+        )
+
+        login_password = st.text_input(
+            "Password",
+            type="password",
+            key="login_password"
+        )
+
+        if st.button("Login", use_container_width=True):
+            if login_email.strip() and login_password:
+                try:
+                    response = supabase.auth.sign_in_with_password({
+                        "email": login_email.strip(),
+                        "password": login_password
+                    })
+
+                    if response.session is None:
+                        st.error("Please verify your email first.")
+                    else:
+                        st.session_state["supabase_access_token"] = (
+                            response.session.access_token
+                        )
+                        st.session_state["supabase_refresh_token"] = (
+                            response.session.refresh_token
+                        )
+                        st.session_state["logged_in"] = True
+                        st.session_state["user_id"] = response.user.id
+                        st.session_state["user_metadata"] = (
+                            response.user.user_metadata or {}
+                        )
+                        st.session_state["user_email"] = login_email.strip()
+
+                        st.success("Login successful!")
+                        st.rerun()
+
+                except Exception as e:
+                    st.error(f"Login failed: {e}")
+            else:
+                st.warning("Enter email and password.")
+
+        if st.button("Forgot Password"):
+            if login_email.strip():
+                try:
+                    supabase.auth.reset_password_for_email(
+                        login_email.strip(),
+                        options={
+                            "redirect_to":
+                            "https://churn-prediction-app-azns7bm2lq8q6h4l3jpzyu.streamlit.app/"
+                        }
+                    )
+                    st.success("Password reset link sent. Check your email.")
+                except Exception as e:
+                    st.error(f"Password reset failed: {e}")
+            else:
+                st.warning("Enter your email first.")
+
+    # REGISTER
+    with tab2:
+        st.subheader("New Company Registration")
+
+        company_name = st.text_input("Company Name", key="reg_company")
+        owner_name = st.text_input("Owner Name", key="reg_owner")
+        company_email = st.text_input("Company Email", key="reg_email")
+
+        company_password = st.text_input(
+            "Create Password",
+            type="password",
+            key="reg_password"
+        )
+
+        company_address = st.text_area(
+            "Company Address",
+            key="reg_address"
+        )
+
+        if st.button("Register Company", use_container_width=True):
+            if all([
+                company_name.strip(),
+                owner_name.strip(),
+                company_email.strip(),
+                company_password,
+                company_address.strip()
+            ]):
+                if len(company_password) < 6:
+                    st.error("Password must contain at least 6 characters.")
+                else:
+                    try:
+                        supabase.auth.sign_up({
+                            "email": company_email.strip(),
+                            "password": company_password,
+                            "options": {
+                                "data": {
+                                    "company_name": company_name.strip(),
+                                    "owner_name": owner_name.strip(),
+                                    "company_address": company_address.strip()
+                                }
+                            }
+                        })
+                        st.success(
+                            "Registration submitted! Check your email."
+                        )
+                    except Exception as e:
+                        st.error(f"Registration failed: {e}")
+            else:
+                st.warning("Please fill all registration fields.")
+
+    # RESET PASSWORD
+    with tab3:
+        st.subheader("Reset Password")
+
+        params = st.query_params
+        recovery_access = params.get("recovery_access_token")
+        recovery_refresh = params.get("recovery_refresh_token")
+        recovery_type = params.get("recovery_type")
+
+        if (
+            recovery_access
+            and recovery_refresh
+            and recovery_type == "recovery"
+            and not st.session_state.get("recovery_verified", False)
+        ):
+            try:
+                supabase.auth.set_session(
+                    recovery_access,
+                    recovery_refresh
+                )
+                st.session_state["recovery_access_token"] = recovery_access
+                st.session_state["recovery_refresh_token"] = recovery_refresh
+                st.session_state["recovery_verified"] = True
+                st.query_params.clear()
+                st.rerun()
+            except Exception as e:
+                st.error(f"Recovery link failed: {e}")
+
+        if st.session_state.get("recovery_verified", False):
+            new_password = st.text_input(
+                "New Password",
+                type="password",
+                key="new_password"
+            )
+            confirm_password = st.text_input(
+                "Confirm New Password",
+                type="password",
+                key="confirm_password"
+            )
+
+            if st.button("Update Password"):
+                if len(new_password) < 6:
+                    st.error("Password must be at least 6 characters.")
+                elif new_password != confirm_password:
+                    st.error("Passwords do not match.")
+                else:
+                    try:
+                        supabase.auth.update_user({
+                            "password": new_password
+                        })
+                        supabase.auth.sign_out()
+
+                        st.session_state["recovery_verified"] = False
+                        st.session_state.pop("recovery_access_token", None)
+                        st.session_state.pop("recovery_refresh_token", None)
+
+                        st.success("Password updated. Please login.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Password update failed: {e}")
+        else:
+            st.info("Open the latest password recovery email link.")
+
+    st.stop()
+
+from pathlib import Path
+import joblib
+import pandas as pd
+import streamlit as st
+import streamlit.components.v1 as components
+import matplotlib.pyplot as plt
+from supabase import create_client
+
 st.set_page_config(
     page_title="Customer Churn Prediction",
     page_icon="📊",
