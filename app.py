@@ -693,7 +693,149 @@ elif page == "Prediction":
 
             st.session_state["prediction_results"] = results
 
-                                
+    
+            # -----------------------------------------
+            # DISPLAY PREDICTION RESULTS
+            # -----------------------------------------
+
+            st.success("Prediction completed successfully!")
+
+            st.subheader("Prediction Results")
+            st.dataframe(results, use_container_width=True)
+
+            total = len(results)
+
+            churn_count = (
+                results["Churn Prediction"] == "Yes"
+            ).sum()
+
+            safe_count = total - churn_count
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric("Total Customers", total)
+            col2.metric("Churn Customers", int(churn_count))
+            col3.metric("Safe Customers", int(safe_count))
+
+            st.subheader("Churn Risk Distribution")
+
+            risk_counts = (
+                results["Risk Level"]
+                .value_counts()
+                .reindex(["High", "Medium", "Low"], fill_value=0)
+            )
+
+            st.bar_chart(risk_counts)
+
+            # -----------------------------------------
+            # SAVE PREDICTIONS TO SUPABASE
+            # -----------------------------------------
+
+            st.subheader("Save Predictions")
+
+            if st.button("💾 Save Prediction"):
+
+                try:
+                    save_data = results[
+                        ["customer_id", "Churn Prediction", "Risk Level"]
+                    ].copy()
+
+                    save_data = save_data.rename(
+                        columns={
+                            "Churn Prediction": "churn_prediction",
+                            "Risk Level": "risk_level"
+                        }
+                    )
+
+                    save_data["company_id"] = st.session_state["company_id"]
+
+                    save_data["churn_prediction"] = (
+                        save_data["churn_prediction"].astype(str)
+                    )
+
+                    save_data["risk_level"] = (
+                        save_data["risk_level"].astype(str)
+                    )
+
+                    records = save_data.to_dict("records")
+
+                    supabase.table("predictions").insert(
+                        records,
+                        returning="minimal"
+                    ).execute()
+
+                    st.success("Predictions saved successfully!")
+
+                except Exception as e:
+                    st.error(f"Unable to save predictions: {e}")
+
+            # -----------------------------------------
+            # DOWNLOAD RESULTS
+            # -----------------------------------------
+
+            csv_data = results.to_csv(index=False).encode("utf-8")
+
+            st.download_button(
+                label="⬇️ Download Prediction Results",
+                data=csv_data,
+                file_name="churn_prediction_results.csv",
+                mime="text/csv"
+            )
+
+        except Exception as e:
+            st.error(f"Prediction error: {e}")
+
+
+# -----------------------------------------
+# HISTORY PAGE
+# -----------------------------------------
+
+elif page == "History":
+
+    st.title("📜 Prediction History")
+
+    try:
+        history_df = get_company_predictions()
+
+        if history_df.empty:
+            st.info("No prediction history found.")
+
+        else:
+            st.success(
+                f"Total saved records: {len(history_df)}"
+            )
+
+            st.dataframe(
+                history_df,
+                use_container_width=True
+            )
+
+            history_csv = history_df.to_csv(
+                index=False
+            ).encode("utf-8")
+
+            st.download_button(
+                label="⬇️ Download History",
+                data=history_csv,
+                file_name="prediction_history.csv",
+                mime="text/csv"
+            )
+
+    except Exception as e:
+        st.error(f"History error: {e}")
+
+
+# -----------------------------------------
+# FOOTER
+# -----------------------------------------
+
+st.divider()
+
+st.caption(
+    "AI-Powered Customer Churn Prediction | "
+    "Final Year Project"
+)
+
 from pathlib import Path
 import joblib
 import pandas as pd
