@@ -373,6 +373,18 @@ if st.button("🚪 Logout"):
         st.session_state.pop(key, None)
 
     st.rerun()
+    # PROFESSIONAL SIDEBAR NAVIGATION
+
+st.sidebar.title("🏢 SaaS Portal")
+st.sidebar.caption("Customer Churn Prediction")
+
+page = st.sidebar.radio(
+    "Navigation",
+    ["Dashboard", "Prediction", "History"]
+)
+
+st.sidebar.divider()
+st.sidebar.info("AI-Powered Customer Churn Prediction")
 
 
 # LOAD MACHINE LEARNING MODEL
