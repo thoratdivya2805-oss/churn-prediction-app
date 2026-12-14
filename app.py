@@ -498,6 +498,250 @@ if page == "Dashboard":
     except Exception as e:
         st.error(f"Dashboard could not load: {e}")
     
+# --------------------------------------------------
+# LOAD MACHINE LEARNING MODEL
+# --------------------------------------------------
+@st.cache_resource
+def load_model():
+    if MODEL_PATH is None or COLUMNS_PATH is None:
+        return None, None
+
+    model = joblib.load(MODEL_PATH)
+    columns = joblib.load(COLUMNS_PATH)
+
+    return model, list(columns)
+
+
+# --------------------------------------------------
+# PREDICTION PAGE
+# --------------------------------------------------
+elif page == "Prediction":
+
+    st.title("🔮 Customer Churn Prediction")
+
+    st.write(
+        "Upload customer CSV to predict churn probability "
+        "and identify customers at risk."
+    )
+
+    if MODEL_PATH is None or COLUMNS_PATH is None:
+        st.error(
+            "Model files missing. Add churn_model.pkl and "
+            "model_columns.pkl beside app.py or inside models/."
+        )
+        st.stop()
+
+    try:
+        model, model_columns = load_model()
+    except Exception as e:
+        st.error(f"Model loading failed: {e}")
+        st.stop()
+
+    if model is None:
+        st.error("Machine learning model could not be loaded.")
+        st.stop()
+
+    # CSV TEMPLATE
+    template = pd.DataFrame(columns=model_columns)
+
+    st.download_button(
+        "⬇️ Download CSV Column Template",
+        data=template.to_csv(index=False).encode("utf-8"),
+        file_name="customer_csv_template.csv",
+        mime="text/csv"
+    )
+
+    # CSV UPLOAD
+    uploaded_file = st.file_uploader(
+        "Upload Customer CSV",
+        type=["csv"],
+        key="prediction_upload"
+    )
+
+    if uploaded_file is None:
+        st.info("Upload your customer CSV file to start prediction.")
+
+    else:
+        try:
+            raw_df = pd.read_csv(uploaded_file)
+        except Exception as e:
+            st.error(f"CSV reading error: {e}")
+            st.stop()
+
+        if raw_df.empty:
+            st.error("The uploaded CSV file is empty.")
+            st.stop()
+
+        if len(raw_df) > 10000:
+            st.error("Please upload a CSV containing up to 10,000 rows.")
+            st.stop()
+
+        st.subheader("👥 Customer Data Preview")
+        st.write(f"Total uploaded records: **{len(raw_df)}**")
+
+        st.dataframe(
+            raw_df.head(10),
+            use_container_width=True
+        )
+
+        # CUSTOMER ID VALIDATION
+        if "customer_id" not in raw_df.columns:
+            st.error("CSV must contain a customer_id column.")
+            st.stop()
+
+        # MODEL COLUMN VALIDATION
+        missing_columns = [
+            col for col in model_columns
+            if col not in raw_df.columns
+        ]
+
+        if missing_columns:
+            st.error(
+                "Required model columns are missing: "
+                + ", ".join(map(str, missing_columns))
+            )
+            st.info(
+                "Upload a CSV with the same feature columns and "
+                "compatible data types used to train the model."
+            )
+            st.stop()
+
+        X = raw_df.reindex(columns=model_columns)
+
+        # MACHINE LEARNING PREDICTION
+        try:
+            predictions = model.predict(X)
+
+            if not hasattr(model, "predict_proba"):
+                st.error(
+                    "This model does not support probability prediction."
+                )
+                st.stop()
+
+            probabilities_all = model.predict_proba(X)
+            classes = list(model.classes_)
+
+            churn_candidates = [
+                i for i, value in enumerate(classes)
+                if str(value).strip().lower()
+                in ["1", "yes", "true", "churn", "churned"]
+            ]
+
+            churn_index = (
+                churn_candidates[0]
+                if churn_candidates
+                else len(classes) - 1
+            )
+
+            probabilities = probabilities_all[:, churn_index]
+
+        except Exception as e:
+            st.error(
+                "Prediction failed. Check CSV columns and data types."
+            )
+            st.code(str(e))
+            st.stop()
+
+        # RISK CLASSIFICATION
+        def is_churn(value):
+            return (
+                str(value).strip().lower()
+                in ["1", "yes", "true", "churn", "churned"]
+            )
+
+        def risk_level(probability):
+            if probability >= 0.70:
+                return "High Risk"
+            elif probability >= 0.40:
+                return "Medium Risk"
+            return "Low Risk"
+
+        # CREATE RESULTS
+        results = raw_df.copy()
+
+        results["Churn Prediction"] = [
+            "Yes" if is_churn(value) else "No"
+            for value in predictions
+        ]
+
+        results["Churn Probability (%)"] = (
+            probabilities * 100
+        ).round(2)
+
+        results["Risk Level"] = [
+            risk_level(float(value))
+            for value in probabilities
+        ]
+
+        st.subheader("🎯 Prediction Results")
+
+        st.dataframe(
+            results,
+            use_container_width=True
+        )
+
+        # PREDICTION METRICS
+        total = len(results)
+
+        churn_count = int(
+            results["Churn Prediction"].eq("Yes").sum()
+        )
+
+        active_count = total - churn_count
+
+        churn_rate = (
+            churn_count / total * 100
+        ) if total else 0
+
+        a, b, c, d = st.columns(4)
+
+        a.metric("Total Customers", total)
+        b.metric("Predicted Churn", churn_count)
+        c.metric("Not Churning", active_count)
+        d.metric("Churn Rate", f"{churn_rate:.1f}%")
+
+        # RISK SUMMARY
+        st.subheader("⚠️ Risk Summary")
+
+        risk_counts = (
+            results["Risk Level"]
+            .value_counts()
+            .reindex(
+                ["High Risk", "Medium Risk", "Low Risk"],
+                fill_value=0
+            )
+        )
+
+        x, y, z = st.columns(3)
+
+        x.metric("High Risk", int(risk_counts["High Risk"]))
+        y.metric("Medium Risk", int(risk_counts["Medium Risk"]))
+        z.metric("Low Risk", int(risk_counts["Low Risk"]))
+
+        # RISK CHART
+        st.subheader("📊 Risk Distribution")
+
+        fig, ax = plt.subplots()
+
+        ax.pie(
+            risk_counts.values,
+            labels=risk_counts.index,
+            autopct="%1.1f%%",
+            startangle=90
+        )
+
+        ax.axis("equal")
+        st.pyplot(fig)
+        plt.close(fig)
+
+        # DOWNLOAD RESULTS
+        st.download_button(
+            "⬇️ Download Prediction Results",
+            data=results.to_csv(index=False).encode("utf-8"),
+            file_name="churn_predictions.csv",
+            mime="text/csv"
+)
+        
 
 from pathlib import Path
 import joblib
