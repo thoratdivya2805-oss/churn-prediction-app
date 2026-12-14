@@ -597,8 +597,8 @@ if page == "Dashboard":
 # -----------------------------------------
 
 elif page == "Prediction":
-model_path = Path("churn_model.pkl")
-columns_path = Path("model_columns.pkl")
+    model_path = Path("churn_model.pkl")
+    columns_path = Path("model_columns.pkl")
 
     st.title("🤖 Customer Churn Prediction")
 
