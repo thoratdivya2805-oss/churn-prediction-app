@@ -741,7 +741,96 @@ elif page == "Prediction":
             file_name="churn_predictions.csv",
             mime="text/csv"
 )
-        
+
+# ===============================
+# PART 4: PREDICTION HISTORY
+# ===============================
+
+elif page == "History":
+
+    st.title("📜 Prediction History")
+    st.caption("View and manage your company's previous churn predictions.")
+
+    try:
+        history_response = (
+            supabase.table("predictions")
+            .select("*")
+            .eq("company_id", company_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+
+        history_data = history_response.data
+
+        if history_data:
+
+            history_df = pd.DataFrame(history_data)
+
+            st.subheader("All Saved Predictions")
+
+            search_customer = st.text_input(
+                "🔍 Search Customer ID",
+                placeholder="Enter customer ID"
+            )
+
+            filtered_df = history_df.copy()
+
+            if search_customer:
+                if "customer_id" in filtered_df.columns:
+                    filtered_df = filtered_df[
+                        filtered_df["customer_id"]
+                        .astype(str)
+                        .str.contains(
+                            search_customer,
+                            case=False,
+                            na=False
+                        )
+                    ]
+
+            st.write(
+                f"Total Records: {len(filtered_df)}"
+            )
+
+            st.dataframe(
+                filtered_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            csv_data = filtered_df.to_csv(
+                index=False
+            ).encode("utf-8")
+
+            st.download_button(
+                label="📥 Download History CSV",
+                data=csv_data,
+                file_name="churn_prediction_history.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+
+        else:
+            st.info(
+                "No prediction history available yet."
+            )
+
+    except Exception as e:
+        st.error(
+            f"Could not load prediction history: {e}"
+        )
+
+
+# ===============================
+# END OF APPLICATION
+# ===============================
+
+st.divider()
+
+st.caption(
+    "AI-Powered Customer Churn Prediction | "
+    "Final Year Project"
+)
+
 
 from pathlib import Path
 import joblib
