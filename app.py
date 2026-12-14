@@ -386,6 +386,35 @@ page = st.sidebar.radio(
 st.sidebar.divider()
 st.sidebar.info("AI-Powered Customer Churn Prediction")
 
+# PROFESSIONAL DASHBOARD DESIGN
+
+st.markdown("""
+<style>
+    .stApp {
+        background-color: #0E1117;
+    }
+
+    [data-testid="stSidebar"] {
+        background-color: #161B22;
+    }
+
+    [data-testid="stMetric"] {
+        background-color: #1C2533;
+        padding: 18px;
+        border-radius: 12px;
+        border: 1px solid #303B4B;
+    }
+
+    h1, h2, h3 {
+        color: #58A6FF;
+    }
+
+    .stButton button {
+        border-radius: 8px;
+        font-weight: bold;
+    }
+</style>
+""", unsafe_allow_html=True)
 
 # LOAD MACHINE LEARNING MODEL
 @st.cache_resource
