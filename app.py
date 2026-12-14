@@ -446,6 +446,254 @@ if not st.session_state.get("logged_in", False):
     st.stop()
 
 
+# -----------------------------------------
+# COMPANY DATABASE
+# -----------------------------------------
+
+user_id = st.session_state.get("user_id")
+
+if not user_id:
+    st.error("User session not found. Please login again.")
+    st.stop()
+
+company_name = st.session_state.get("company_name", "")
+
+try:
+    company_response = (
+        supabase.table("companies")
+        .select("id, company_name")
+        .eq("owner_id", user_id)
+        .limit(1)
+        .execute()
+    )
+
+    if company_response.data:
+        company_id = company_response.data[0]["id"]
+        company_name = company_response.data[0]["company_name"]
+
+    else:
+        if not company_name:
+            company_name = st.session_state.get("email", "My Company").split("@")[0]
+
+        new_company = (
+            supabase.table("companies")
+            .insert({
+                "owner_id": user_id,
+                "company_name": company_name
+            })
+            .select("id")
+            .execute()
+        )
+
+        company_id = new_company.data[0]["id"]
+
+    st.session_state["company_id"] = company_id
+    st.session_state["company_name"] = company_name
+
+except Exception as e:
+    st.error(f"Company database error: {e}")
+    st.stop()
+
+
+# -----------------------------------------
+# SIDEBAR
+# -----------------------------------------
+
+st.sidebar.title("🏢 Company Panel")
+st.sidebar.write(f"Company: {company_name}")
+st.sidebar.write(f"Email: {st.session_state.get('email', '')}")
+
+page = st.sidebar.radio(
+    "Select Page",
+    ["Dashboard", "Prediction", "History"]
+)
+
+if st.sidebar.button("Logout"):
+    try:
+        supabase.auth.sign_out()
+    except Exception:
+        pass
+
+    for key in list(st.session_state.keys()):
+        del st.session_state[key]
+
+    st.rerun()
+
+
+# -----------------------------------------
+# GET COMPANY PREDICTIONS
+# -----------------------------------------
+
+def get_company_predictions():
+
+    response = (
+        supabase.table("predictions")
+        .select(
+            "id, customer_id, churn_prediction, "
+            "risk_level, company_id, created_at"
+        )
+        .eq("company_id", st.session_state["company_id"])
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    return pd.DataFrame(response.data)
+
+
+# -----------------------------------------
+# DASHBOARD
+# -----------------------------------------
+
+if page == "Dashboard":
+
+    st.title("📊 Company Dashboard")
+    st.write("Customer Churn Prediction Overview")
+
+    try:
+        history_df = get_company_predictions()
+
+        if history_df.empty:
+            st.info("No prediction records available yet.")
+
+        else:
+            total_customers = len(history_df)
+
+            churned = (
+                history_df["churn_prediction"]
+                .astype(str)
+                .str.lower()
+                .isin(["yes", "1", "true"])
+                .sum()
+            )
+
+            safe_customers = total_customers - churned
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric("Total Customers", total_customers)
+            col2.metric("Churn Customers", int(churned))
+            col3.metric("Safe Customers", int(safe_customers))
+
+            st.subheader("Churn Overview")
+
+            chart_data = pd.DataFrame({
+                "Category": ["Churn", "Safe"],
+                "Customers": [int(churned), int(safe_customers)]
+            })
+
+            st.bar_chart(
+                chart_data.set_index("Category")
+            )
+
+            st.subheader("Recent Predictions")
+            st.dataframe(history_df, use_container_width=True)
+
+    except Exception as e:
+        st.error(f"Dashboard error: {e}")
+
+
+# -----------------------------------------
+# PREDICTION PAGE
+# -----------------------------------------
+
+elif page == "Prediction":
+
+    st.title("🤖 Customer Churn Prediction")
+
+    st.write(
+        "Upload your customer CSV file to predict "
+        "which customers may leave your company."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Upload Customer CSV File",
+        type=["csv"]
+    )
+
+    if uploaded_file is not None:
+
+        try:
+            input_df = pd.read_csv(uploaded_file)
+
+            st.subheader("Uploaded Customer Data")
+            st.dataframe(input_df.head(), use_container_width=True)
+
+            if "customer_id" not in input_df.columns:
+                st.error("CSV must contain a customer_id column.")
+                st.stop()
+
+            if not model_path.exists() or not columns_path.exists():
+                st.error("Model files are missing.")
+                st.stop()
+
+            model, model_columns = load_model()
+
+            if model is None or model_columns is None:
+                st.error("Unable to load prediction model.")
+                st.stop()
+
+            missing_columns = [
+                col for col in model_columns
+                if col not in input_df.columns
+            ]
+
+            if missing_columns:
+                st.error(
+                    "Missing model columns: "
+                    + ", ".join(missing_columns)
+                )
+                st.stop()
+
+            X = input_df.reindex(columns=model_columns)
+
+            predictions = model.predict(X)
+
+            results = input_df.copy()
+
+            results["Churn Prediction"] = [
+                "Yes" if str(value).lower() in ["1", "yes", "true"]
+                else "No"
+                for value in predictions
+            ]
+
+            if hasattr(model, "predict_proba"):
+
+                probabilities = model.predict_proba(X)
+
+                classes = list(model.classes_)
+
+                positive_index = next(
+                    (
+                        i for i, value in enumerate(classes)
+                        if str(value).lower() in ["1", "yes", "true"]
+                    ),
+                    None
+                )
+
+                if positive_index is None:
+                    st.error(
+                        "Could not identify the churn class in model.classes_."
+                    )
+                    st.stop()
+
+                churn_probability = probabilities[:, positive_index] * 100
+
+            else:
+                st.error("The selected model does not support probability prediction.")
+                st.stop()
+
+            results["Churn Probability (%)"] = churn_probability.round(2)
+
+            results["Risk Level"] = [
+                "High" if probability >= 70
+                else "Medium" if probability >= 40
+                else "Low"
+                for probability in churn_probability
+            ]
+
+            st.session_state["prediction_results"] = results
+
+                                
 from pathlib import Path
 import joblib
 import pandas as pd
