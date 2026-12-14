@@ -303,6 +303,201 @@ if not st.session_state.get("logged_in", False):
             st.info("Open the latest password recovery email link.")
 
     st.stop()
+    
+# --------------------------------------------------
+# COMPANY DETAILS
+# --------------------------------------------------
+user_id = st.session_state.get("user_id")
+
+if not user_id:
+    st.error("Login session not found. Please login again.")
+    st.stop()
+
+try:
+    company_response = (
+        supabase.table("companies")
+        .select("*")
+        .eq("owner_id", user_id)
+        .execute()
+    )
+
+    if company_response.data:
+        company_id = company_response.data[0]["id"]
+        company_name_display = company_response.data[0]["company_name"]
+
+    else:
+        metadata = st.session_state.get("user_metadata", {})
+        company_name_display = metadata.get(
+            "company_name", "XYZ Technology"
+        )
+
+        new_company = (
+            supabase.table("companies")
+            .insert({
+                "company_name": company_name_display,
+                "owner_id": user_id
+            })
+            .select("id")
+            .execute()
+        )
+
+        if not new_company.data:
+            st.error("Company record could not be created.")
+            st.stop()
+
+        company_id = new_company.data[0]["id"]
+
+    st.session_state["company_id"] = company_id
+
+except Exception as e:
+    st.error(f"Company database error: {e}")
+    st.stop()
+
+# --------------------------------------------------
+# SIDEBAR AND LOGOUT
+# --------------------------------------------------
+with st.sidebar:
+    st.title("🏢 SaaS Portal")
+    st.caption(company_name_display)
+    st.write(st.session_state.get("user_email", ""))
+
+    if st.button("🚪 Logout", use_container_width=True):
+        try:
+            supabase.auth.sign_out()
+        except Exception:
+            pass
+
+        for key in [
+            "logged_in",
+            "user_id",
+            "user_metadata",
+            "user_email",
+            "supabase_access_token",
+            "supabase_refresh_token",
+            "company_id"
+        ]:
+            st.session_state.pop(key, None)
+
+        st.rerun()
+
+    st.divider()
+
+    page = st.radio(
+        "Navigation",
+        ["Dashboard", "Prediction", "History"],
+        key="main_navigation"
+    )
+
+    st.divider()
+    st.caption("AI Customer Churn Analytics")
+
+# --------------------------------------------------
+# DATABASE HISTORY FUNCTION
+# --------------------------------------------------
+def get_company_predictions():
+    response = (
+        supabase.table("predictions")
+        .select(
+            "id, customer_id, churn_prediction, risk_level, company_id, created_at"
+        )
+        .eq("company_id", st.session_state["company_id"])
+        .order("created_at", desc=True)
+        .execute()
+    )
+
+    return pd.DataFrame(response.data or [])
+
+# --------------------------------------------------
+# DASHBOARD PAGE
+# --------------------------------------------------
+if page == "Dashboard":
+
+    st.title("📈 Company Dashboard")
+    st.write(f"Welcome, **{company_name_display}**")
+
+    try:
+        history = get_company_predictions()
+
+        if history.empty:
+            st.info(
+                "No saved predictions yet. Go to Prediction "
+                "and upload a customer CSV file."
+            )
+
+        else:
+            total = len(history)
+
+            churn_values = (
+                history["churn_prediction"]
+                .astype(str)
+                .str.strip()
+                .str.lower()
+            )
+
+            churn_count = int(
+                churn_values.isin(
+                    ["yes", "1", "true", "churn"]
+                ).sum()
+            )
+
+            active_count = total - churn_count
+            churn_rate = (
+                churn_count / total * 100
+            ) if total else 0
+
+            high_count = int(
+                (history["risk_level"] == "High Risk").sum()
+            )
+            medium_count = int(
+                (history["risk_level"] == "Medium Risk").sum()
+            )
+            low_count = int(
+                (history["risk_level"] == "Low Risk").sum()
+            )
+
+            a, b, c, d = st.columns(4)
+
+            a.metric("Saved Records", total)
+            b.metric("Predicted Churn", churn_count)
+            c.metric("Active Customers", active_count)
+            d.metric("Churn Rate", f"{churn_rate:.1f}%")
+
+            st.subheader("⚠️ Customer Risk Overview")
+
+            x, y, z = st.columns(3)
+
+            x.metric("High Risk", high_count)
+            y.metric("Medium Risk", medium_count)
+            z.metric("Low Risk", low_count)
+
+            st.subheader("📊 Risk Distribution")
+
+            fig, ax = plt.subplots()
+
+            ax.pie(
+                [high_count, medium_count, low_count],
+                labels=[
+                    "High Risk",
+                    "Medium Risk",
+                    "Low Risk"
+                ],
+                autopct="%1.1f%%",
+                startangle=90
+            )
+
+            ax.axis("equal")
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.subheader("🕒 Recent Prediction Records")
+            st.dataframe(
+                history.head(10),
+                use_container_width=True
+            )
+
+    except Exception as e:
+        st.error(f"Dashboard could not load: {e}")
+    
 
 from pathlib import Path
 import joblib
