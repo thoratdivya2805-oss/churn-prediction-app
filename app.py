@@ -595,9 +595,10 @@ if page == "Dashboard":
 # -----------------------------------------
 # PREDICTION PAGE
 # -----------------------------------------
+
+elif page == "Prediction":
 model_path = Path("churn_model.pkl")
 columns_path = Path("model_columns.pkl")
-elif page == "Prediction":
 
     st.title("🤖 Customer Churn Prediction")
 
