@@ -590,26 +590,21 @@ if page == "Dashboard":
 
     except Exception as e:
         st.error(f"Dashboard error: {e}")
-
-
-# -----------------------------------------
-# PREDICTION PAGE
-# -----------------------------------------
+        Python
 
 elif page == "Prediction":
-    model_path = Path("churn_model.pkl")
-    columns_path = Path("model_columns.pkl")
 
-    st.title("🤖 Customer Churn Prediction")
-
+    st.title("🤖 Universal Customer Churn Prediction")
     st.write(
-        "Upload your customer CSV file to predict "
-        "which customers may leave your company."
+        "Upload your company customer CSV file. "
+        "The system automatically maps customer columns "
+        "and generates churn predictions."
     )
 
     uploaded_file = st.file_uploader(
         "Upload Customer CSV File",
-        type=["csv"]
+        type=["csv"],
+        key="universal_csv"
     )
 
     if uploaded_file is not None:
@@ -617,93 +612,392 @@ elif page == "Prediction":
         try:
             input_df = pd.read_csv(uploaded_file)
 
+            if input_df.empty:
+                st.error("Uploaded CSV is empty.")
+                st.stop()
+
             st.subheader("Uploaded Customer Data")
-            st.dataframe(input_df.head(), use_container_width=True)
-
-            if "customer_id" not in input_df.columns:
-                st.error("CSV must contain a customer_id column.")
-                st.stop()
-
-            if not model_path.exists() or not columns_path.exists():
-                st.error("Model files are missing.")
-                st.stop()
+            st.dataframe(
+                input_df.head(),
+                use_container_width=True
+            )
 
             model, model_columns = load_model()
 
             if model is None or model_columns is None:
-                st.error("Unable to load prediction model.")
+                st.error("Model files are missing or could not load.")
                 st.stop()
 
-            missing_columns = [
-                col for col in model_columns
+            # ----------------------------------
+            # UNIVERSAL COLUMN NAME MAPPING
+            # ----------------------------------
+
+            def normalize_name(name):
+                return re.sub(
+                    r"[^a-z0-9]",
+                    "",
+                    str(name).strip().lower()
+                )
+
+            aliases = {
+                "customerid": "customer_id",
+                "customer_id": "customer_id",
+                "clientid": "customer_id",
+                "client_id": "customer_id",
+                "userid": "customer_id",
+
+                "gender": "gender",
+                "seniorcitizen": "SeniorCitizen",
+                "tenure": "tenure",
+                "tenuremonths": "tenure",
+                "partner": "Partner",
+                "dependents": "Dependents",
+
+                "phoneservice": "PhoneService",
+                "multiplelines": "MultipleLines",
+                "internetservice": "InternetService",
+                "onlinesecurity": "OnlineSecurity",
+                "onlinebackup": "OnlineBackup",
+                "deviceprotection": "DeviceProtection",
+                "techsupport": "TechSupport",
+                "streamingtv": "StreamingTV",
+                "streamingmovies": "StreamingMovies",
+
+                "contract": "Contract",
+                "contracttype": "Contract",
+                "paperlessbilling": "PaperlessBilling",
+                "paymentmethod": "PaymentMethod",
+
+                "monthlycharges": "MonthlyCharges",
+                "monthlycharge": "MonthlyCharges",
+                "monthlyfees": "MonthlyCharges",
+
+                "totalcharges": "TotalCharges",
+                "totalcharge": "TotalCharges",
+            }
+
+            rename_map = {}
+
+            for col in input_df.columns:
+                normalized = normalize_name(col)
+
+                if normalized in aliases:
+                    rename_map[col] = aliases[normalized]
+
+            input_df = input_df.rename(columns=rename_map)
+
+            # ----------------------------------
+            # CUSTOMER ID
+            # ----------------------------------
+
+            if "customer_id" not in input_df.columns:
+
+                input_df["customer_id"] = [
+                    f"CSV_Customer_{i+1}"
+                    for i in range(len(input_df))
+                ]
+
+            else:
+                input_df["customer_id"] = (
+                    input_df["customer_id"]
+                    .fillna("")
+                    .astype(str)
+                )
+
+                empty_ids = input_df["customer_id"].str.strip() == ""
+
+                input_df.loc[empty_ids, "customer_id"] = [
+                    f"CSV_Customer_{i+1}"
+                    for i in range(empty_ids.sum())
+                ]
+
+            # ----------------------------------
+            # REQUIRED ORIGINAL COLUMNS
+            # ----------------------------------
+
+            required_columns = [
+                "gender",
+                "SeniorCitizen",
+                "Partner",
+                "Dependents",
+                "tenure",
+                "PhoneService",
+                "MultipleLines",
+                "InternetService",
+                "OnlineSecurity",
+                "OnlineBackup",
+                "DeviceProtection",
+                "TechSupport",
+                "StreamingTV",
+                "StreamingMovies",
+                "Contract",
+                "PaperlessBilling",
+                "PaymentMethod",
+                "MonthlyCharges",
+                "TotalCharges"
+            ]
+
+            missing = [
+                col for col in required_columns
                 if col not in input_df.columns
             ]
 
-            if missing_columns:
+            if missing:
                 st.error(
-                    "Missing model columns: "
-                    + ", ".join(missing_columns)
+                    "Required customer information is missing: "
+                    + ", ".join(missing)
+                )
+
+                st.info(
+                    "Please upload a CSV containing equivalent "
+                    "customer information. Different column names "
+                    "are supported through the mapping system."
                 )
                 st.stop()
 
-            X = input_df.reindex(columns=model_columns)
+            # ----------------------------------
+            # PREPARE CUSTOMER FEATURES
+            # ----------------------------------
+
+            X_raw = input_df[required_columns].copy()
+
+            numeric_columns = [
+                "SeniorCitizen",
+                "tenure",
+                "MonthlyCharges",
+                "TotalCharges"
+            ]
+
+            for col in numeric_columns:
+
+                X_raw[col] = pd.to_numeric(
+                    X_raw[col],
+                    errors="coerce"
+                )
+
+            # Blank TotalCharges in zero-tenure records
+            zero_tenure = X_raw["tenure"] == 0
+
+            X_raw.loc[
+                zero_tenure & X_raw["TotalCharges"].isna(),
+                "TotalCharges"
+            ] = 0
+
+            if X_raw[numeric_columns].isna().any().any():
+                st.error(
+                    "Some numerical customer values are missing "
+                    "or invalid. Please correct the CSV."
+                )
+                st.stop()
+
+            # ----------------------------------
+            # CATEGORICAL VALUE STANDARDIZATION
+            # ----------------------------------
+
+            category_columns = [
+                "gender",
+                "Partner",
+                "Dependents",
+                "PhoneService",
+                "MultipleLines",
+                "InternetService",
+                "OnlineSecurity",
+                "OnlineBackup",
+                "DeviceProtection",
+                "TechSupport",
+                "StreamingTV",
+                "StreamingMovies",
+                "Contract",
+                "PaperlessBilling",
+                "PaymentMethod"
+            ]
+
+            allowed_values = {
+                "gender": ["Female", "Male"],
+                "Partner": ["Yes", "No"],
+                "Dependents": ["Yes", "No"],
+                "PhoneService": ["Yes", "No"],
+                "MultipleLines": [
+                    "Yes", "No", "No phone service"
+                ],
+                "InternetService": [
+                    "DSL", "Fiber optic", "No"
+                ],
+                "OnlineSecurity": [
+                    "Yes", "No", "No internet service"
+                ],
+                "OnlineBackup": [
+                    "Yes", "No", "No internet service"
+                ],
+                "DeviceProtection": [
+                    "Yes", "No", "No internet service"
+                ],
+                "TechSupport": [
+                    "Yes", "No", "No internet service"
+                ],
+                "StreamingTV": [
+                    "Yes", "No", "No internet service"
+                ],
+                "StreamingMovies": [
+                    "Yes", "No", "No internet service"
+                ],
+                "Contract": [
+                    "Month-to-month",
+                    "One year",
+                    "Two year"
+                ],
+                "PaperlessBilling": ["Yes", "No"],
+                "PaymentMethod": [
+                    "Electronic check",
+                    "Mailed check",
+                    "Bank transfer (automatic)",
+                    "Credit card (automatic)"
+                ]
+            }
+
+            for col in category_columns:
+
+                if X_raw[col].isna().any():
+                    st.error(
+                        f"Missing categorical values in {col}."
+                    )
+                    st.stop()
+
+                lookup = {
+                    value.lower(): value
+                    for value in allowed_values[col]
+                }
+
+                X_raw[col] = (
+                    X_raw[col]
+                    .astype(str)
+                    .str.strip()
+                    .str.lower()
+                    .map(lookup)
+                )
+
+                if X_raw[col].isna().any():
+
+                    st.error(
+                        f"Unsupported values found in {col}. "
+                        "Please check your CSV categories."
+                    )
+                    st.stop()
+
+            # ----------------------------------
+            # CREATE MODEL FEATURES
+            # ----------------------------------
+
+            X_raw["SeniorCitizen"] = (
+                X_raw["SeniorCitizen"].astype(int)
+            )
+
+            categorical_features = X_raw[
+                category_columns
+            ]
+
+            numeric_features = X_raw[
+                numeric_columns
+            ]
+
+            encoded_features = pd.get_dummies(
+                categorical_features,
+                dtype=int
+            )
+
+            X = pd.concat(
+                [numeric_features, encoded_features],
+                axis=1
+            )
+
+            # Exact model feature alignment
+            X = X.reindex(
+                columns=model_columns,
+                fill_value=0
+            )
+
+            X = X.astype(float)
+
+            if X.shape[1] != len(model_columns):
+                st.error("Model feature mismatch.")
+                st.stop()
+
+            # ----------------------------------
+            # MACHINE LEARNING PREDICTION
+            # ----------------------------------
 
             predictions = model.predict(X)
+
+            if not hasattr(model, "predict_proba"):
+                st.error(
+                    "Model does not support probability prediction."
+                )
+                st.stop()
+
+            probabilities = model.predict_proba(X)
+
+            classes = list(model.classes_)
+
+            positive_index = next(
+                (
+                    i for i, value in enumerate(classes)
+                    if str(value).strip().lower()
+                    in ["1", "yes", "true"]
+                ),
+                None
+            )
+
+            if positive_index is None:
+                st.error(
+                    "Churn class not identified in the model."
+                )
+                st.stop()
+
+            churn_probability = (
+                probabilities[:, positive_index] * 100
+            )
+
+            # ----------------------------------
+            # RESULT GENERATION
+            # ----------------------------------
 
             results = input_df.copy()
 
             results["Churn Prediction"] = [
-                "Yes" if str(value).lower() in ["1", "yes", "true"]
+                "Yes"
+                if str(value).strip().lower()
+                in ["1", "yes", "true"]
                 else "No"
                 for value in predictions
             ]
 
-            if hasattr(model, "predict_proba"):
-
-                probabilities = model.predict_proba(X)
-
-                classes = list(model.classes_)
-
-                positive_index = next(
-                    (
-                        i for i, value in enumerate(classes)
-                        if str(value).lower() in ["1", "yes", "true"]
-                    ),
-                    None
-                )
-
-                if positive_index is None:
-                    st.error(
-                        "Could not identify the churn class in model.classes_."
-                    )
-                    st.stop()
-
-                churn_probability = probabilities[:, positive_index] * 100
-
-            else:
-                st.error("The selected model does not support probability prediction.")
-                st.stop()
-
-            results["Churn Probability (%)"] = churn_probability.round(2)
+            results["Churn Probability (%)"] = (
+                churn_probability.round(2)
+            )
 
             results["Risk Level"] = [
-                "High" if probability >= 70
-                else "Medium" if probability >= 40
+                "High" if p >= 70
+                else "Medium" if p >= 40
                 else "Low"
-                for probability in churn_probability
+                for p in churn_probability
             ]
 
             st.session_state["prediction_results"] = results
 
-    
-            # -----------------------------------------
-            # DISPLAY PREDICTION RESULTS
-            # -----------------------------------------
+            # ----------------------------------
+            # DISPLAY RESULTS
+            # ----------------------------------
 
-            st.success("Prediction completed successfully!")
+            st.success(
+                "Customer churn prediction completed successfully!"
+            )
 
-            st.subheader("Prediction Results")
-            st.dataframe(results, use_container_width=True)
+            st.subheader("📊 Prediction Results")
+
+            st.dataframe(
+                results,
+                use_container_width=True
+            )
 
             total = len(results)
 
@@ -724,22 +1018,33 @@ elif page == "Prediction":
             risk_counts = (
                 results["Risk Level"]
                 .value_counts()
-                .reindex(["High", "Medium", "Low"], fill_value=0)
+                .reindex(
+                    ["High", "Medium", "Low"],
+                    fill_value=0
+                )
             )
 
             st.bar_chart(risk_counts)
 
-            # -----------------------------------------
+            # ----------------------------------
             # SAVE PREDICTIONS TO SUPABASE
-            # -----------------------------------------
+            # ----------------------------------
 
-            st.subheader("Save Predictions")
+            st.subheader("💾 Save Predictions")
 
-            if st.button("💾 Save Prediction"):
+            if st.button(
+                "Save Prediction",
+                use_container_width=True
+            ):
 
                 try:
+
                     save_data = results[
-                        ["customer_id", "Churn Prediction", "Risk Level"]
+                        [
+                            "customer_id",
+                            "Churn Prediction",
+                            "Risk Level"
+                        ]
                     ].copy()
 
                     save_data = save_data.rename(
@@ -749,14 +1054,8 @@ elif page == "Prediction":
                         }
                     )
 
-                    save_data["company_id"] = st.session_state["company_id"]
-
-                    save_data["churn_prediction"] = (
-                        save_data["churn_prediction"].astype(str)
-                    )
-
-                    save_data["risk_level"] = (
-                        save_data["risk_level"].astype(str)
+                    save_data["company_id"] = (
+                        st.session_state["company_id"]
                     )
 
                     records = save_data.to_dict("records")
@@ -766,16 +1065,22 @@ elif page == "Prediction":
                         returning="minimal"
                     ).execute()
 
-                    st.success("Predictions saved successfully!")
+                    st.success(
+                        "Predictions saved successfully!"
+                    )
 
                 except Exception as e:
-                    st.error(f"Unable to save predictions: {e}")
+                    st.error(
+                        f"Unable to save predictions: {e}"
+                    )
 
-            # -----------------------------------------
+            # ----------------------------------
             # DOWNLOAD RESULTS
-            # -----------------------------------------
+            # ----------------------------------
 
-            csv_data = results.to_csv(index=False).encode("utf-8")
+            csv_data = results.to_csv(
+                index=False
+            ).encode("utf-8")
 
             st.download_button(
                 label="⬇️ Download Prediction Results",
@@ -786,8 +1091,7 @@ elif page == "Prediction":
 
         except Exception as e:
             st.error(f"Prediction error: {e}")
-
-
+    
 # -----------------------------------------
 # HISTORY PAGE
 # -----------------------------------------
