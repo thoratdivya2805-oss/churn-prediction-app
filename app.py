@@ -812,29 +812,27 @@ elif page == "Prediction":
                     "or invalid. Please correct the CSV."
                 )
                 st.stop()
+                            # CATEGORICAL VALUE STANDARDIZATION
+            # ----------------------------------
+
+            category_columns = [
+                "gender",
+                "Partner",
+                "Dependents",
+                "PhoneService",
+                "MultipleLines",
+                "InternetService",
+                "OnlineSecurity",
+                "OnlineBackup",
+                "DeviceProtection",
+                "TechSupport",
+                "StreamingTV",
+                "StreamingMovies",
+                "Contract",
+                "PaperlessBilling",
+                "PaymentMethod"
+            ]
                 
-# ----------------------------------
-# CATEGORICAL VALUE STANDARDIZATION
-# ----------------------------------
-
-category_columns = [
-    "gender",
-    "Partner",
-    "Dependents",
-    "PhoneService",
-    "MultipleLines",
-    "InternetService",
-    "OnlineSecurity",
-    "OnlineBackup",
-    "DeviceProtection",
-    "TechSupport",
-    "StreamingTV",
-    "StreamingMovies",
-    "Contract",
-    "PaperlessBilling",
-    "PaymentMethod"
-]
-
 allowed_values = {
     "gender": {
         "male": "Male", "m": "Male",
