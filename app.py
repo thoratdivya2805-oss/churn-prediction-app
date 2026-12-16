@@ -639,43 +639,65 @@ elif page == "Prediction":
                     "",
                     str(name).strip().lower()
                 )
+                
+aliases = {
+    # Customer ID
+    "customerid": "customer_id",
+    "clientid": "customer_id",
+    "userid": "customer_id",
+    "accountid": "customer_id",
+    "subscriberid": "customer_id",
 
-            aliases = {
-                "customerid": "customer_id",
-                "customer_id": "customer_id",
-                "clientid": "customer_id",
-                "client_id": "customer_id",
-                "userid": "customer_id",
+    # Personal Information
+    "gender": "gender",
+    "sex": "gender",
+    "seniorcitizen": "SeniorCitizen",
+    "senior": "SeniorCitizen",
+    "partner": "Partner",
+    "haspartner": "Partner",
+    "dependents": "Dependents",
+    "hasdependents": "Dependents",
 
-                "gender": "gender",
-                "seniorcitizen": "SeniorCitizen",
-                "tenure": "tenure",
-                "tenuremonths": "tenure",
-                "partner": "Partner",
-                "dependents": "Dependents",
+    # Tenure
+    "tenure": "tenure",
+    "tenuremonths": "tenure",
+    "monthsactive": "tenure",
+    "customerage": "tenure",
 
-                "phoneservice": "PhoneService",
-                "multiplelines": "MultipleLines",
-                "internetservice": "InternetService",
-                "onlinesecurity": "OnlineSecurity",
-                "onlinebackup": "OnlineBackup",
-                "deviceprotection": "DeviceProtection",
-                "techsupport": "TechSupport",
-                "streamingtv": "StreamingTV",
-                "streamingmovies": "StreamingMovies",
+    # Phone Services
+    "phoneservice": "PhoneService",
+    "hasphoneservice": "PhoneService",
+    "multiplelines": "MultipleLines",
+    "multilines": "MultipleLines",
 
-                "contract": "Contract",
-                "contracttype": "Contract",
-                "paperlessbilling": "PaperlessBilling",
-                "paymentmethod": "PaymentMethod",
+    # Internet Services
+    "internetservice": "InternetService",
+    "internettype": "InternetService",
+    "onlinesecurity": "OnlineSecurity",
+    "onlinebackup": "OnlineBackup",
+    "deviceprotection": "DeviceProtection",
+    "techsupport": "TechSupport",
+    "streamingtv": "StreamingTV",
+    "streamingmovies": "StreamingMovies",
 
-                "monthlycharges": "MonthlyCharges",
-                "monthlycharge": "MonthlyCharges",
-                "monthlyfees": "MonthlyCharges",
+    # Contract
+    "contract": "Contract",
+    "contracttype": "Contract",
+    "subscriptiontype": "Contract",
+    "paperlessbilling": "PaperlessBilling",
+    "paymentmethod": "PaymentMethod",
+    "paymenttype": "PaymentMethod",
 
-                "totalcharges": "TotalCharges",
-                "totalcharge": "TotalCharges",
-            }
+    # Charges
+    "monthlycharges": "MonthlyCharges",
+    "monthlycharge": "MonthlyCharges",
+    "monthlyfees": "MonthlyCharges",
+    "monthlybill": "MonthlyCharges",
+    "totalcharges": "TotalCharges",
+    "totalcharge": "TotalCharges",
+    "totalpayment": "TotalCharges",
+    "totalamount": "TotalCharges"
+}
 
             rename_map = {}
 
