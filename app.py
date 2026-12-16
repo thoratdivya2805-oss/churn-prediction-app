@@ -640,7 +640,7 @@ elif page == "Prediction":
                     str(name).strip().lower()
                 )
                 
-aliases = {
+            aliases = {
     # Customer ID
     "customerid": "customer_id",
     "clientid": "customer_id",
