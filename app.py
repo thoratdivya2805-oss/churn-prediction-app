@@ -959,8 +959,7 @@ for col in category_columns:
             "Please check the uploaded CSV."
         )
         st.stop()
-        
-            # ----------------------------------
+                    # ----------------------------------
             # CREATE MODEL FEATURES
             # ----------------------------------
 
@@ -980,7 +979,7 @@ for col in category_columns:
                 categorical_features,
                 dtype=int
             )
-
+        
             X = pd.concat(
                 [numeric_features, encoded_features],
                 axis=1
