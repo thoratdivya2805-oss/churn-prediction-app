@@ -632,72 +632,72 @@ elif page == "Prediction":
             # ----------------------------------
             # UNIVERSAL COLUMN NAME MAPPING
             # ----------------------------------
-
+            
             def normalize_name(name):
                 return re.sub(
                     r"[^a-z0-9]",
                     "",
                     str(name).strip().lower()
                 )
-                
+
             aliases = {
-    # Customer ID
-    "customerid": "customer_id",
-    "clientid": "customer_id",
-    "userid": "customer_id",
-    "accountid": "customer_id",
-    "subscriberid": "customer_id",
+                # Customer ID
+                "customerid": "customer_id",
+                "clientid": "customer_id",
+                "userid": "customer_id",
+                "accountid": "customer_id",
+                "subscriberid": "customer_id",
 
-    # Personal Information
-    "gender": "gender",
-    "sex": "gender",
-    "seniorcitizen": "SeniorCitizen",
-    "senior": "SeniorCitizen",
-    "partner": "Partner",
-    "haspartner": "Partner",
-    "dependents": "Dependents",
-    "hasdependents": "Dependents",
+                # Personal Information
+                "gender": "gender",
+                "sex": "gender",
+                "seniorcitizen": "SeniorCitizen",
+                "senior": "SeniorCitizen",
+                "partner": "Partner",
+                "haspartner": "Partner",
+                "dependents": "Dependents",
+                "hasdependents": "Dependents",
 
-    # Tenure
-    "tenure": "tenure",
-    "tenuremonths": "tenure",
-    "monthsactive": "tenure",
-    "customerage": "tenure",
+                # Tenure
+                "tenure": "tenure",
+                "tenuremonths": "tenure",
+                "monthsactive": "tenure",
+                "customerage": "tenure",
 
-    # Phone Services
-    "phoneservice": "PhoneService",
-    "hasphoneservice": "PhoneService",
-    "multiplelines": "MultipleLines",
-    "multilines": "MultipleLines",
+                # Phone Services
+                "phoneservice": "PhoneService",
+                "hasphoneservice": "PhoneService",
+                "multiplelines": "MultipleLines",
+                "multilines": "MultipleLines",
 
-    # Internet Services
-    "internetservice": "InternetService",
-    "internettype": "InternetService",
-    "onlinesecurity": "OnlineSecurity",
-    "onlinebackup": "OnlineBackup",
-    "deviceprotection": "DeviceProtection",
-    "techsupport": "TechSupport",
-    "streamingtv": "StreamingTV",
-    "streamingmovies": "StreamingMovies",
+                # Internet Services
+                "internetservice": "InternetService",
+                "internettype": "InternetService",
+                "onlinesecurity": "OnlineSecurity",
+                "onlinebackup": "OnlineBackup",
+                "deviceprotection": "DeviceProtection",
+                "techsupport": "TechSupport",
+                "streamingtv": "StreamingTV",
+                "streamingmovies": "StreamingMovies",
 
-    # Contract
-    "contract": "Contract",
-    "contracttype": "Contract",
-    "subscriptiontype": "Contract",
-    "paperlessbilling": "PaperlessBilling",
-    "paymentmethod": "PaymentMethod",
-    "paymenttype": "PaymentMethod",
+                # Contract
+                "contract": "Contract",
+                "contracttype": "Contract",
+                "subscriptiontype": "Contract",
+                "paperlessbilling": "PaperlessBilling",
+                "paymentmethod": "PaymentMethod",
+                "paymenttype": "PaymentMethod",
 
-    # Charges
-    "monthlycharges": "MonthlyCharges",
-    "monthlycharge": "MonthlyCharges",
-    "monthlyfees": "MonthlyCharges",
-    "monthlybill": "MonthlyCharges",
-    "totalcharges": "TotalCharges",
-    "totalcharge": "TotalCharges",
-    "totalpayment": "TotalCharges",
-    "totalamount": "TotalCharges"
-}
+                # Charges
+                "monthlycharges": "MonthlyCharges",
+                "monthlycharge": "MonthlyCharges",
+                "monthlyfees": "MonthlyCharges",
+                "monthlybill": "MonthlyCharges",
+                "totalcharges": "TotalCharges",
+                "totalcharge": "TotalCharges",
+                "totalpayment": "TotalCharges",
+                "totalamount": "TotalCharges"
+            }
 
             rename_map = {}
 
@@ -708,6 +708,7 @@ elif page == "Prediction":
                     rename_map[col] = aliases[normalized]
 
             input_df = input_df.rename(columns=rename_map)
+            
 
             # ----------------------------------
             # CUSTOMER ID
