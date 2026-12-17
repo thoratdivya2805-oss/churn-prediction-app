@@ -591,8 +591,7 @@ if page == "Dashboard":
 
     except Exception as e:
         st.error(f"Dashboard error: {e}")
-        Python
-
+        
 elif page == "Prediction":
 
     st.title("🤖 Universal Customer Churn Prediction")
@@ -778,7 +777,7 @@ elif page == "Prediction":
                     "are supported through the mapping system."
                 )
                 st.stop()
-
+                
             # ----------------------------------
             # PREPARE CUSTOMER FEATURES
             # ----------------------------------
@@ -786,20 +785,17 @@ elif page == "Prediction":
             X_raw = input_df[required_columns].copy()
 
             numeric_columns = [
-                "SeniorCitizen",
                 "tenure",
                 "MonthlyCharges",
                 "TotalCharges"
             ]
 
             for col in numeric_columns:
-
                 X_raw[col] = pd.to_numeric(
                     X_raw[col],
                     errors="coerce"
                 )
 
-            # Blank TotalCharges in zero-tenure records
             zero_tenure = X_raw["tenure"] == 0
 
             X_raw.loc[
@@ -813,153 +809,162 @@ elif page == "Prediction":
                     "or invalid. Please correct the CSV."
                 )
                 st.stop()
-                            # CATEGORICAL VALUE STANDARDIZATION
+
+            # ----------------------------------
+            # CATEGORICAL VALUE STANDARDIZATION
             # ----------------------------------
 
             category_columns = [
-                "gender",
-                "Partner",
-                "Dependents",
-                "PhoneService",
-                "MultipleLines",
-                "InternetService",
-                "OnlineSecurity",
-                "OnlineBackup",
-                "DeviceProtection",
-                "TechSupport",
-                "StreamingTV",
-                "StreamingMovies",
-                "Contract",
-                "PaperlessBilling",
-                "PaymentMethod"
+                "gender", "Partner", "Dependents",
+                "PhoneService", "MultipleLines",
+                "InternetService", "OnlineSecurity",
+                "OnlineBackup", "DeviceProtection",
+                "TechSupport", "StreamingTV",
+                "StreamingMovies", "Contract",
+                "PaperlessBilling", "PaymentMethod"
             ]
-                
-allowed_values = {
-    "gender": {
-        "male": "Male", "m": "Male",
-        "female": "Female", "f": "Female"
-    },
-    "Partner": {
-        "yes": "Yes", "y": "Yes", "1": "Yes",
-        "true": "Yes", "no": "No", "n": "No",
-        "0": "No", "false": "No"
-    },
-    "Dependents": {
-        "yes": "Yes", "y": "Yes", "1": "Yes",
-        "true": "Yes", "no": "No", "n": "No",
-        "0": "No", "false": "No"
-    },
-    "PhoneService": {
-        "yes": "Yes", "y": "Yes", "1": "Yes",
-        "no": "No", "n": "No", "0": "No"
-    },
-    "MultipleLines": {
-        "yes": "Yes", "no": "No",
-        "nophoneservice": "No phone service",
-        "none": "No phone service"
-    },
-    "InternetService": {
-        "dsl": "DSL",
-        "fiberoptic": "Fiber optic",
-        "fibreoptic": "Fiber optic",
-        "no": "No", "none": "No",
-        "nointernet": "No"
-    },
-    "OnlineSecurity": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "OnlineBackup": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "DeviceProtection": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "TechSupport": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "StreamingTV": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "StreamingMovies": {
-        "yes": "Yes", "no": "No",
-        "nointernetservice": "No internet service",
-        "none": "No internet service"
-    },
-    "Contract": {
-        "monthtomonth": "Month-to-month",
-        "monthly": "Month-to-month",
-        "oneyear": "One year",
-        "annual": "One year",
-        "twoyear": "Two year",
-        "biennial": "Two year"
-    },
-    "PaperlessBilling": {
-        "yes": "Yes", "no": "No",
-        "1": "Yes", "0": "No",
-        "true": "Yes", "false": "No"
-    },
-    "PaymentMethod": {
-        "electroniccheck": "Electronic check",
-        "echeck": "Electronic check",
-        "mailedcheck": "Mailed check",
-        "banktransferautomatic": "Bank transfer (automatic)",
-        "banktransfer": "Bank transfer (automatic)",
-        "creditcardautomatic": "Credit card (automatic)",
-        "creditcard": "Credit card (automatic)"
-    }
-}
 
-# SeniorCitizen value conversion
-senior_map = {
-    "1": 1, "1.0": 1, "yes": 1, "true": 1,
-    "0": 0, "0.0": 0, "no": 0, "false": 0
-}
+            allowed_values = {
+                "gender": {
+                    "male": "Male", "m": "Male",
+                    "female": "Female", "f": "Female"
+                },
+                "Partner": {
+                    "yes": "Yes", "y": "Yes", "1": "Yes",
+                    "true": "Yes", "no": "No", "n": "No",
+                    "0": "No", "false": "No"
+                },
+                "Dependents": {
+                    "yes": "Yes", "y": "Yes", "1": "Yes",
+                    "true": "Yes", "no": "No", "n": "No",
+                    "0": "No", "false": "No"
+                },
+                "PhoneService": {
+                    "yes": "Yes", "y": "Yes", "1": "Yes",
+                    "no": "No", "n": "No", "0": "No"
+                },
+                "MultipleLines": {
+                    "yes": "Yes", "no": "No",
+                    "nophoneservice": "No phone service",
+                    "none": "No phone service"
+                },
+                "InternetService": {
+                    "dsl": "DSL",
+                    "fiberoptic": "Fiber optic",
+                    "fibreoptic": "Fiber optic",
+                    "no": "No", "none": "No",
+                    "nointernet": "No"
+                },
+                "OnlineSecurity": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "OnlineBackup": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "DeviceProtection": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "TechSupport": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "StreamingTV": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "StreamingMovies": {
+                    "yes": "Yes", "no": "No",
+                    "nointernetservice": "No internet service",
+                    "none": "No internet service"
+                },
+                "Contract": {
+                    "monthtomonth": "Month-to-month",
+                    "monthly": "Month-to-month",
+                    "oneyear": "One year",
+                    "annual": "One year",
+                    "twoyear": "Two year",
+                    "biennial": "Two year"
+                },
+                "PaperlessBilling": {
+                    "yes": "Yes", "no": "No",
+                    "1": "Yes", "0": "No",
+                    "true": "Yes", "false": "No"
+                },
+                "PaymentMethod": {
+                    "electroniccheck": "Electronic check",
+                    "echeck": "Electronic check",
+                    "mailedcheck": "Mailed check",
+                    "banktransferautomatic": "Bank transfer (automatic)",
+                    "banktransfer": "Bank transfer (automatic)",
+                    "creditcardautomatic": "Credit card (automatic)",
+                    "creditcard": "Credit card (automatic)"
+                }
+            }
 
-X_raw["SeniorCitizen"] = (
-    X_raw["SeniorCitizen"]
-    .astype(str).str.strip().str.lower()
-    .map(senior_map)
-)
+            # SeniorCitizen conversion
 
-if X_raw["SeniorCitizen"].isna().any():
-    st.error("Invalid SeniorCitizen values. Use Yes/No or 1/0.")
-    st.stop()
+            senior_map = {
+                "1": 1, "1.0": 1,
+                "yes": 1, "true": 1,
+                "0": 0, "0.0": 0,
+                "no": 0, "false": 0
+            }
 
-for col in category_columns:
+            X_raw["SeniorCitizen"] = (
+                X_raw["SeniorCitizen"]
+                .astype(str)
+                .str.strip()
+                .str.lower()
+                .map(senior_map)
+            )
 
-    if X_raw[col].isna().any():
-        st.error(f"Missing values found in {col}.")
-        st.stop()
+            if X_raw["SeniorCitizen"].isna().any():
+                st.error(
+                    "Invalid SeniorCitizen values. Use Yes/No or 1/0."
+                )
+                st.stop()
 
-    normalized = (
-        X_raw[col].astype(str)
-        .str.strip().str.lower()
-        .str.replace(r"[^a-z0-9]", "", regex=True)
-    )
+            # Standardize categorical values
 
-    lookup = {
-        re.sub(r"[^a-z0-9]", "", key.lower()): value
-        for key, value in allowed_values[col].items()
-    }
+            for col in category_columns:
 
-    X_raw[col] = normalized.map(lookup)
+                if X_raw[col].isna().any():
+                    st.error(f"Missing values found in {col}.")
+                    st.stop()
 
-    if X_raw[col].isna().any():
-        st.error(
-            f"Unsupported values found in {col}. "
-            "Please check the uploaded CSV."
-        )
-        st.stop()
+                normalized = (
+                    X_raw[col].astype(str)
+                    .str.strip()
+                    .str.lower()
+                    .str.replace(
+                        r"[^a-z0-9]", "", regex=True
+                    )
+                )
+
+                lookup = {
+                    re.sub(
+                        r"[^a-z0-9]", "", key.lower()
+                    ): value
+                    for key, value in allowed_values[col].items()
+                }
+
+                X_raw[col] = normalized.map(lookup)
+
+                if X_raw[col].isna().any():
+                    st.error(
+                        f"Unsupported values found in {col}. "
+                        "Please check the uploaded CSV."
+                    )
+                    st.stop()
+                    
                     # ----------------------------------
             # CREATE MODEL FEATURES
             # ----------------------------------
