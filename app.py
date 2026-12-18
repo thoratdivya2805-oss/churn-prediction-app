@@ -1149,9 +1149,9 @@ elif page == "Prediction":
             # ----------------------------------
             # RESULT GENERATION
             # ----------------------------------
-
-            results = input_df.copy()
-
+            results = original_input_df.copy()
+            results["customer_id"] = input_df["customer_id"]
+            
             results["Churn Prediction"] = [
                 "Yes"
                 if str(value).strip().lower()
