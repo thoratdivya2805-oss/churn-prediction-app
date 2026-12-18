@@ -627,11 +627,11 @@ elif page == "Prediction":
             if model is None or model_columns is None:
                 st.error("Model files are missing or could not load.")
                 st.stop()
+                
+            # ----------------------------------
+            # UNIVERSAL AUTO + MANUAL CSV MAPPING
+            # ----------------------------------
 
-            # ----------------------------------
-            # UNIVERSAL COLUMN NAME MAPPING
-            # ----------------------------------
-            
             def normalize_name(name):
                 return re.sub(
                     r"[^a-z0-9]",
@@ -646,46 +646,78 @@ elif page == "Prediction":
                 "userid": "customer_id",
                 "accountid": "customer_id",
                 "subscriberid": "customer_id",
+                "customernumber": "customer_id",
+                "clientcode": "customer_id",
 
-                # Personal Information
+                # Gender
                 "gender": "gender",
                 "sex": "gender",
+
+                # Senior Citizen
                 "seniorcitizen": "SeniorCitizen",
+                "isseniorcitizen": "SeniorCitizen",
                 "senior": "SeniorCitizen",
+                "elderly": "SeniorCitizen",
+
+                # Partner
                 "partner": "Partner",
                 "haspartner": "Partner",
+                "maritalpartner": "Partner",
+
+                # Dependents
                 "dependents": "Dependents",
                 "hasdependents": "Dependents",
+                "dependent": "Dependents",
 
                 # Tenure
                 "tenure": "tenure",
                 "tenuremonths": "tenure",
                 "monthsactive": "tenure",
-                "customerage": "tenure",
+                "monthscustomer": "tenure",
+                "subscriptionduration": "tenure",
+                "subscriptiondurationmonths": "tenure",
+                "monthswithcompany": "tenure",
+                "customerlifetime": "tenure",
 
-                # Phone Services
+                # Phone
                 "phoneservice": "PhoneService",
                 "hasphoneservice": "PhoneService",
+                "mobilephone": "PhoneService",
                 "multiplelines": "MultipleLines",
                 "multilines": "MultipleLines",
+                "numberoflines": "MultipleLines",
 
-                # Internet Services
+                # Internet
                 "internetservice": "InternetService",
                 "internettype": "InternetService",
+                "internetprovider": "InternetService",
+
+                # Online Services
                 "onlinesecurity": "OnlineSecurity",
+                "securityservice": "OnlineSecurity",
                 "onlinebackup": "OnlineBackup",
+                "backupservice": "OnlineBackup",
                 "deviceprotection": "DeviceProtection",
+                "protectionservice": "DeviceProtection",
                 "techsupport": "TechSupport",
+                "technicalsupport": "TechSupport",
                 "streamingtv": "StreamingTV",
+                "tvstreaming": "StreamingTV",
                 "streamingmovies": "StreamingMovies",
+                "moviestreaming": "StreamingMovies",
 
                 # Contract
                 "contract": "Contract",
                 "contracttype": "Contract",
                 "subscriptiontype": "Contract",
+                "billingcontract": "Contract",
+
+                # Billing
                 "paperlessbilling": "PaperlessBilling",
+                "electronicbilling": "PaperlessBilling",
                 "paymentmethod": "PaymentMethod",
                 "paymenttype": "PaymentMethod",
+                "paymentmode": "PaymentMethod",
 
                 # Charges
                 "monthlycharges": "MonthlyCharges",
@@ -694,9 +726,10 @@ elif page == "Prediction":
                 "monthlybill": "MonthlyCharges",
                 "totalcharges": "TotalCharges",
                 "totalcharge": "TotalCharges",
-                "totalpayment": "TotalCharges",
-                "totalamount": "TotalCharges"
+                "totalbilling": "TotalCharges"
             }
+
+            # AUTOMATIC MAPPING
 
             rename_map = {}
 
@@ -704,10 +737,84 @@ elif page == "Prediction":
                 normalized = normalize_name(col)
 
                 if normalized in aliases:
-                    rename_map[col] = aliases[normalized]
+                    target = aliases[normalized]
+
+                    if target not in rename_map.values():
+                        rename_map[col] = target
 
             input_df = input_df.rename(columns=rename_map)
-            
+
+            # ----------------------------------
+            # MANUAL MAPPING FOR UNRECOGNIZED COLUMNS
+            # ----------------------------------
+
+            mapping_targets = [
+                "gender",
+                "SeniorCitizen",
+                "Partner",
+                "Dependents",
+                "tenure",
+                "PhoneService",
+                "MultipleLines",
+                "InternetService",
+                "OnlineSecurity",
+                "OnlineBackup",
+                "DeviceProtection",
+                "TechSupport",
+                "StreamingTV",
+                "StreamingMovies",
+                "Contract",
+                "PaperlessBilling",
+                "PaymentMethod",
+                "MonthlyCharges",
+                "TotalCharges"
+            ]
+
+            missing_for_mapping = [
+                col for col in mapping_targets
+                if col not in input_df.columns
+            ]
+
+            if missing_for_mapping:
+
+                st.warning(
+                    "Some customer columns need manual mapping."
+                )
+
+                with st.expander(
+                    "🔧 Map Your CSV Columns",
+                    expanded=True
+                ):
+
+                    used_columns = set()
+
+                    for target in mapping_targets:
+                        if target in input_df.columns:
+                            used_columns.add(target)
+
+                    manual_rename_map = {}
+
+                    for target in missing_for_mapping:
+
+                        available_columns = [
+                            col for col in input_df.columns
+                            if col not in used_columns
+                        ]
+
+                        selected_column = st.selectbox(
+                            f"Select CSV column for {target}",
+                            ["-- Select column --"] + available_columns,
+                            key=f"manual_mapping_{target}"
+                        )
+
+                        if selected_column != "-- Select column --":
+                            manual_rename_map[selected_column] = target
+                            used_columns.add(selected_column)
+
+                    if manual_rename_map:
+                        input_df = input_df.rename(
+                            columns=manual_rename_map
+                        )
 
             # ----------------------------------
             # CUSTOMER ID
