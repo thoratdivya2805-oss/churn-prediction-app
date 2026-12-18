@@ -611,6 +611,7 @@ elif page == "Prediction":
 
         try:
             input_df = pd.read_csv(uploaded_file)
+            original_input_df = input_df.copy()
 
             if input_df.empty:
                 st.error("Uploaded CSV is empty.")
