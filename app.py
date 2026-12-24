@@ -1131,7 +1131,7 @@ elif page == "History":
 
     st.title("📜 Prediction History")
 
-      try:
+    try:
         history_df = get_company_predictions()
 
         if history_df.empty:
