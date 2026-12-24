@@ -596,9 +596,9 @@ elif page == "Prediction":
 
     st.title("🤖 Universal Customer Churn Prediction")
     st.write(
-        "Upload your company customer CSV file. "
-        "The system automatically maps customer columns "
-        "and generates churn predictions."
+        "Upload any company's customer CSV file. "
+        "The system preserves all original columns and "
+        "maps recognized customer features automatically."
     )
 
     uploaded_file = st.file_uploader(
@@ -610,28 +610,27 @@ elif page == "Prediction":
     if uploaded_file is not None:
 
         try:
-            input_df = pd.read_csv(uploaded_file)
-            original_input_df = input_df.copy()
+            original_input_df = pd.read_csv(uploaded_file)
+            input_df = original_input_df.copy()
 
             if input_df.empty:
                 st.error("Uploaded CSV is empty.")
                 st.stop()
 
+            if not input_df.columns.is_unique:
+                st.error("Duplicate column names found in CSV.")
+                st.stop()
+
             st.subheader("Uploaded Customer Data")
-            st.dataframe(
-                input_df.head(),
-                use_container_width=True
-            )
+            st.dataframe(input_df, use_container_width=True)
 
             model, model_columns = load_model()
 
-            if model is None or model_columns is None:
-                st.error("Model files are missing or could not load.")
+            if model is None:
+                st.error("Machine Learning model files are missing.")
                 st.stop()
-                
-            # ----------------------------------
-            # UNIVERSAL AUTO + MANUAL CSV MAPPING
-            # ----------------------------------
+
+            # UNIVERSAL COLUMN MAPPING
 
             def normalize_name(name):
                 return re.sub(
@@ -641,98 +640,64 @@ elif page == "Prediction":
                 )
 
             aliases = {
-                # Customer ID
                 "customerid": "customer_id",
                 "clientid": "customer_id",
                 "userid": "customer_id",
                 "accountid": "customer_id",
-                "subscriberid": "customer_id",
-                "customernumber": "customer_id",
-                "clientcode": "customer_id",
 
-                # Gender
                 "gender": "gender",
                 "sex": "gender",
 
-                # Senior Citizen
                 "seniorcitizen": "SeniorCitizen",
                 "isseniorcitizen": "SeniorCitizen",
                 "senior": "SeniorCitizen",
-                "elderly": "SeniorCitizen",
 
-                # Partner
                 "partner": "Partner",
                 "haspartner": "Partner",
-                "maritalpartner": "Partner",
 
-                # Dependents
                 "dependents": "Dependents",
                 "hasdependents": "Dependents",
-                "dependent": "Dependents",
 
-                # Tenure
                 "tenure": "tenure",
                 "tenuremonths": "tenure",
                 "monthsactive": "tenure",
-                "monthscustomer": "tenure",
                 "subscriptionduration": "tenure",
-                "subscriptiondurationmonths": "tenure",
-                "monthswithcompany": "tenure",
-                "customerlifetime": "tenure",
 
-                # Phone
                 "phoneservice": "PhoneService",
-                "hasphoneservice": "PhoneService",
                 "mobilephone": "PhoneService",
+
                 "multiplelines": "MultipleLines",
-                "multilines": "MultipleLines",
                 "numberoflines": "MultipleLines",
 
-                # Internet
                 "internetservice": "InternetService",
                 "internettype": "InternetService",
-                "internetprovider": "InternetService",
 
-                # Online Services
                 "onlinesecurity": "OnlineSecurity",
-                "securityservice": "OnlineSecurity",
                 "onlinebackup": "OnlineBackup",
-                "backupservice": "OnlineBackup",
                 "deviceprotection": "DeviceProtection",
-                "protectionservice": "DeviceProtection",
                 "techsupport": "TechSupport",
-                "technicalsupport": "TechSupport",
-                "streamingtv": "StreamingTV",
-                "tvstreaming": "StreamingTV",
-                "streamingmovies": "StreamingMovies",
-                "moviestreaming": "StreamingMovies",
 
-                # Contract
+                "streamingtv": "StreamingTV",
+                "streamingmovies": "StreamingMovies",
+
                 "contract": "Contract",
                 "contracttype": "Contract",
-                "subscriptiontype": "Contract",
-                "billingcontract": "Contract",
 
-                # Billing
                 "paperlessbilling": "PaperlessBilling",
                 "electronicbilling": "PaperlessBilling",
+
                 "paymentmethod": "PaymentMethod",
                 "paymenttype": "PaymentMethod",
-                "paymentmode": "PaymentMethod",
 
-                # Charges
                 "monthlycharges": "MonthlyCharges",
-                "monthlycharge": "MonthlyCharges",
-                "monthlyfees": "MonthlyCharges",
                 "monthlybill": "MonthlyCharges",
+
                 "totalcharges": "TotalCharges",
-                "totalcharge": "TotalCharges",
                 "totalbilling": "TotalCharges"
             }
 
-            # AUTOMATIC MAPPING
-
             rename_map = {}
+            used_targets = set()
 
             for col in input_df.columns:
                 normalized = normalize_name(col)
@@ -740,155 +705,114 @@ elif page == "Prediction":
                 if normalized in aliases:
                     target = aliases[normalized]
 
-                    if target not in rename_map.values():
+                    if target not in used_targets:
                         rename_map[col] = target
+                        used_targets.add(target)
 
             input_df = input_df.rename(columns=rename_map)
 
-            # ----------------------------------
-            # MANUAL MAPPING FOR UNRECOGNIZED COLUMNS
-            # ----------------------------------
+            # REQUIRED MODEL INPUT FEATURES
 
-            mapping_targets = [
-                "gender",
-                "SeniorCitizen",
-                "Partner",
-                "Dependents",
-                "tenure",
-                "PhoneService",
-                "MultipleLines",
-                "InternetService",
-                "OnlineSecurity",
-                "OnlineBackup",
-                "DeviceProtection",
-                "TechSupport",
-                "StreamingTV",
-                "StreamingMovies",
-                "Contract",
-                "PaperlessBilling",
-                "PaymentMethod",
-                "MonthlyCharges",
+            required_columns = [
+                "gender", "SeniorCitizen", "Partner",
+                "Dependents", "tenure", "PhoneService",
+                "MultipleLines", "InternetService",
+                "OnlineSecurity", "OnlineBackup",
+                "DeviceProtection", "TechSupport",
+                "StreamingTV", "StreamingMovies",
+                "Contract", "PaperlessBilling",
+                "PaymentMethod", "MonthlyCharges",
                 "TotalCharges"
             ]
 
-            missing_for_mapping = [
-                col for col in mapping_targets
+            # MANUAL COLUMN MAPPING
+
+            missing_columns = [
+                col for col in required_columns
                 if col not in input_df.columns
             ]
 
-            if missing_for_mapping:
+            if missing_columns:
 
                 st.warning(
-                    "Some customer columns need manual mapping."
+                    "Some customer features need manual mapping."
                 )
 
                 with st.expander(
-                    "🔧 Map Your CSV Columns",
+                    "Map Your CSV Columns",
                     expanded=True
                 ):
 
-                    used_columns = set()
+                    used_columns = set(input_df.columns) - set(
+                        missing_columns
+                    )
 
-                    for target in mapping_targets:
-                        if target in input_df.columns:
-                            used_columns.add(target)
+                    manual_map = {}
 
-                    manual_rename_map = {}
+                    for target in missing_columns:
 
-                    for target in missing_for_mapping:
-
-                        available_columns = [
-                            col for col in input_df.columns
-                            if col not in used_columns
+                        available = [
+                            c for c in original_input_df.columns
+                            if c not in used_columns
                         ]
 
-                        selected_column = st.selectbox(
-                            f"Select CSV column for {target}",
-                            ["-- Select column --"] + available_columns,
-                            key=f"manual_mapping_{target}"
+                        selected = st.selectbox(
+                            f"Select column for {target}",
+                            ["-- Select --"] + available,
+                            key=f"universal_{target}"
                         )
 
-                        if selected_column != "-- Select column --":
-                            manual_rename_map[selected_column] = target
-                            used_columns.add(selected_column)
+                        if selected != "-- Select --":
+                            manual_map[selected] = target
+                            used_columns.add(selected)
 
-                    if manual_rename_map:
+                    if manual_map:
                         input_df = input_df.rename(
-                            columns=manual_rename_map
+                            columns=manual_map
                         )
 
-            # ----------------------------------
+            missing_columns = [
+                col for col in required_columns
+                if col not in input_df.columns
+            ]
+
+            if missing_columns:
+                st.error(
+                    "Required model features are unavailable: "
+                    + ", ".join(missing_columns)
+                )
+                st.info(
+                    "Map the equivalent customer information "
+                    "or upload a CSV containing these features."
+                )
+                st.stop()
+
             # CUSTOMER ID
-            # ----------------------------------
 
             if "customer_id" not in input_df.columns:
-
-                input_df["customer_id"] = [
+                customer_ids = [
                     f"CSV_Customer_{i+1}"
                     for i in range(len(input_df))
                 ]
-
             else:
-                input_df["customer_id"] = (
+                customer_ids = (
                     input_df["customer_id"]
                     .fillna("")
                     .astype(str)
                 )
 
-                empty_ids = input_df["customer_id"].str.strip() == ""
-
-                input_df.loc[empty_ids, "customer_id"] = [
-                    f"CSV_Customer_{i+1}"
-                    for i in range(empty_ids.sum())
-                ]
-
-            # ----------------------------------
-            # REQUIRED ORIGINAL COLUMNS
-            # ----------------------------------
-
-            required_columns = [
-                "gender",
-                "SeniorCitizen",
-                "Partner",
-                "Dependents",
-                "tenure",
-                "PhoneService",
-                "MultipleLines",
-                "InternetService",
-                "OnlineSecurity",
-                "OnlineBackup",
-                "DeviceProtection",
-                "TechSupport",
-                "StreamingTV",
-                "StreamingMovies",
-                "Contract",
-                "PaperlessBilling",
-                "PaymentMethod",
-                "MonthlyCharges",
-                "TotalCharges"
-            ]
-
-            missing = [
-                col for col in required_columns
-                if col not in input_df.columns
-            ]
-
-            if missing:
-                st.error(
-                    "Required customer information is missing: "
-                    + ", ".join(missing)
+                customer_ids = customer_ids.where(
+                    customer_ids.str.strip() != "",
+                    pd.Series(
+                        [
+                            f"CSV_Customer_{i+1}"
+                            for i in range(len(input_df))
+                        ],
+                        index=input_df.index
+                    )
                 )
 
-                st.info(
-                    "Please upload a CSV containing equivalent "
-                    "customer information. Different column names "
-                    "are supported through the mapping system."
-                )
-                st.stop()
-                
-            # ----------------------------------
-            # PREPARE CUSTOMER FEATURES
-            # ----------------------------------
+            # PREPARE MODEL INPUT
 
             X_raw = input_df[required_columns].copy()
 
@@ -904,23 +828,20 @@ elif page == "Prediction":
                     errors="coerce"
                 )
 
-            zero_tenure = X_raw["tenure"] == 0
-
             X_raw.loc[
-                zero_tenure & X_raw["TotalCharges"].isna(),
+                (X_raw["tenure"] == 0)
+                & X_raw["TotalCharges"].isna(),
                 "TotalCharges"
             ] = 0
 
             if X_raw[numeric_columns].isna().any().any():
                 st.error(
-                    "Some numerical customer values are missing "
-                    "or invalid. Please correct the CSV."
+                    "Invalid or missing numerical values found. "
+                    "Please correct the CSV."
                 )
                 st.stop()
 
-            # ----------------------------------
-            # CATEGORICAL VALUE STANDARDIZATION
-            # ----------------------------------
+            # STANDARDIZE CATEGORICAL DATA
 
             category_columns = [
                 "gender", "Partner", "Dependents",
@@ -938,92 +859,69 @@ elif page == "Prediction":
                     "female": "Female", "f": "Female"
                 },
                 "Partner": {
-                    "yes": "Yes", "y": "Yes", "1": "Yes",
-                    "true": "Yes", "no": "No", "n": "No",
-                    "0": "No", "false": "No"
+                    "yes": "Yes", "y": "Yes",
+                    "no": "No", "n": "No"
                 },
                 "Dependents": {
-                    "yes": "Yes", "y": "Yes", "1": "Yes",
-                    "true": "Yes", "no": "No", "n": "No",
-                    "0": "No", "false": "No"
+                    "yes": "Yes", "y": "Yes",
+                    "no": "No", "n": "No"
                 },
                 "PhoneService": {
-                    "yes": "Yes", "y": "Yes", "1": "Yes",
-                    "no": "No", "n": "No", "0": "No"
+                    "yes": "Yes", "no": "No"
                 },
                 "MultipleLines": {
-                    "yes": "Yes", "no": "No",
-                    "nophoneservice": "No phone service",
-                    "none": "No phone service"
+                    "yes": "Yes",
+                    "no": "No",
+                    "nophoneservice": "No phone service"
                 },
                 "InternetService": {
                     "dsl": "DSL",
                     "fiberoptic": "Fiber optic",
-                    "fibreoptic": "Fiber optic",
-                    "no": "No", "none": "No",
-                    "nointernet": "No"
+                    "no": "No"
                 },
                 "OnlineSecurity": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "OnlineBackup": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "DeviceProtection": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "TechSupport": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "StreamingTV": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "StreamingMovies": {
                     "yes": "Yes", "no": "No",
-                    "nointernetservice": "No internet service",
-                    "none": "No internet service"
+                    "nointernetservice": "No internet service"
                 },
                 "Contract": {
                     "monthtomonth": "Month-to-month",
-                    "monthly": "Month-to-month",
                     "oneyear": "One year",
-                    "annual": "One year",
-                    "twoyear": "Two year",
-                    "biennial": "Two year"
+                    "twoyear": "Two year"
                 },
                 "PaperlessBilling": {
-                    "yes": "Yes", "no": "No",
-                    "1": "Yes", "0": "No",
-                    "true": "Yes", "false": "No"
+                    "yes": "Yes", "no": "No"
                 },
                 "PaymentMethod": {
                     "electroniccheck": "Electronic check",
-                    "echeck": "Electronic check",
                     "mailedcheck": "Mailed check",
                     "banktransferautomatic": "Bank transfer (automatic)",
-                    "banktransfer": "Bank transfer (automatic)",
-                    "creditcardautomatic": "Credit card (automatic)",
-                    "creditcard": "Credit card (automatic)"
+                    "creditcardautomatic": "Credit card (automatic)"
                 }
             }
 
-            # SeniorCitizen conversion
-
             senior_map = {
-                "1": 1, "1.0": 1,
-                "yes": 1, "true": 1,
-                "0": 0, "0.0": 0,
-                "no": 0, "false": 0
+                "1": 1, "yes": 1, "true": 1,
+                "0": 0, "no": 0, "false": 0
             }
 
             X_raw["SeniorCitizen"] = (
@@ -1035,92 +933,67 @@ elif page == "Prediction":
             )
 
             if X_raw["SeniorCitizen"].isna().any():
-                st.error(
-                    "Invalid SeniorCitizen values. Use Yes/No or 1/0."
-                )
+                st.error("Invalid SeniorCitizen values.")
                 st.stop()
-
-            # Standardize categorical values
 
             for col in category_columns:
 
-                if X_raw[col].isna().any():
-                    st.error(f"Missing values found in {col}.")
-                    st.stop()
-
                 normalized = (
-                    X_raw[col].astype(str)
+                    X_raw[col]
+                    .astype(str)
                     .str.strip()
                     .str.lower()
                     .str.replace(
-                        r"[^a-z0-9]", "", regex=True
+                        r"[^a-z0-9]",
+                        "",
+                        regex=True
                     )
                 )
 
                 lookup = {
-                    re.sub(
-                        r"[^a-z0-9]", "", key.lower()
-                    ): value
-                    for key, value in allowed_values[col].items()
+                    normalize_name(k): v
+                    for k, v in allowed_values[col].items()
                 }
 
                 X_raw[col] = normalized.map(lookup)
 
                 if X_raw[col].isna().any():
                     st.error(
-                        f"Unsupported values found in {col}. "
-                        "Please check the uploaded CSV."
+                        f"Unsupported values in {col}. "
+                        "Please correct the uploaded CSV."
                     )
                     st.stop()
-                    
-                    # ----------------------------------
-            # CREATE MODEL FEATURES
-            # ----------------------------------
+
+            # ENCODE FEATURES
 
             X_raw["SeniorCitizen"] = (
                 X_raw["SeniorCitizen"].astype(int)
             )
 
-            categorical_features = X_raw[
-                category_columns
-            ]
-
-            numeric_features = X_raw[
-                numeric_columns
-            ]
-
-            encoded_features = pd.get_dummies(
-                categorical_features,
+            encoded = pd.get_dummies(
+                X_raw[category_columns],
                 dtype=int
             )
-        
+
             X = pd.concat(
-                [numeric_features, encoded_features],
+                [
+                    X_raw[numeric_columns],
+                    encoded
+                ],
                 axis=1
             )
 
-            # Exact model feature alignment
             X = X.reindex(
                 columns=model_columns,
                 fill_value=0
-            )
+            ).astype(float)
 
-            X = X.astype(float)
-
-            if X.shape[1] != len(model_columns):
-                st.error("Model feature mismatch.")
-                st.stop()
-
-            # ----------------------------------
             # MACHINE LEARNING PREDICTION
-            # ----------------------------------
 
             predictions = model.predict(X)
 
             if not hasattr(model, "predict_proba"):
-                st.error(
-                    "Model does not support probability prediction."
-                )
+                st.error("Model does not support probability.")
                 st.stop()
 
             probabilities = model.predict_proba(X)
@@ -1137,27 +1010,24 @@ elif page == "Prediction":
             )
 
             if positive_index is None:
-                st.error(
-                    "Churn class not identified in the model."
-                )
+                st.error("Churn class not identified.")
                 st.stop()
 
             churn_probability = (
                 probabilities[:, positive_index] * 100
             )
 
-            # ----------------------------------
-            # RESULT GENERATION
-            # ----------------------------------
+            # GENERATE RESULTS
+
             results = original_input_df.copy()
-            results["customer_id"] = input_df["customer_id"]
-            
+
+            results["customer_id"] = customer_ids.values
+
             results["Churn Prediction"] = [
-                "Yes"
-                if str(value).strip().lower()
+                "Yes" if str(v).strip().lower()
                 in ["1", "yes", "true"]
                 else "No"
-                for value in predictions
+                for v in predictions
             ]
 
             results["Churn Probability (%)"] = (
@@ -1173,15 +1043,9 @@ elif page == "Prediction":
 
             st.session_state["prediction_results"] = results
 
-            # ----------------------------------
-            # DISPLAY RESULTS
-            # ----------------------------------
+            st.success("Prediction completed successfully!")
 
-            st.success(
-                "Customer churn prediction completed successfully!"
-            )
-
-            st.subheader("📊 Prediction Results")
+            st.subheader("Prediction Results")
 
             st.dataframe(
                 results,
@@ -1189,45 +1053,30 @@ elif page == "Prediction":
             )
 
             total = len(results)
-
             churn_count = (
                 results["Churn Prediction"] == "Yes"
             ).sum()
-
-            safe_count = total - churn_count
 
             col1, col2, col3 = st.columns(3)
 
             col1.metric("Total Customers", total)
             col2.metric("Churn Customers", int(churn_count))
-            col3.metric("Safe Customers", int(safe_count))
+            col3.metric("Safe Customers", int(total - churn_count))
 
             st.subheader("Churn Risk Distribution")
 
-            risk_counts = (
-                results["Risk Level"]
-                .value_counts()
-                .reindex(
-                    ["High", "Medium", "Low"],
-                    fill_value=0
-                )
+            st.bar_chart(
+                results["Risk Level"].value_counts()
+                .reindex(["High", "Medium", "Low"], fill_value=0)
             )
 
-            st.bar_chart(risk_counts)
+            # SAVE PREDICTIONS
 
-            # ----------------------------------
-            # SAVE PREDICTIONS TO SUPABASE
-            # ----------------------------------
+            st.subheader("Save Predictions")
 
-            st.subheader("💾 Save Predictions")
-
-            if st.button(
-                "Save Prediction",
-                use_container_width=True
-            ):
+            if st.button("Save Prediction"):
 
                 try:
-
                     save_data = results[
                         [
                             "customer_id",
@@ -1247,40 +1096,33 @@ elif page == "Prediction":
                         st.session_state["company_id"]
                     )
 
-                    records = save_data.to_dict("records")
-
                     supabase.table("predictions").insert(
-                        records,
+                        save_data.to_dict("records"),
                         returning="minimal"
                     ).execute()
 
-                    st.success(
-                        "Predictions saved successfully!"
-                    )
+                    st.success("Predictions saved successfully!")
 
                 except Exception as e:
-                    st.error(
-                        f"Unable to save predictions: {e}"
-                    )
+                    st.error(f"Save error: {e}")
 
-            # ----------------------------------
             # DOWNLOAD RESULTS
-            # ----------------------------------
 
             csv_data = results.to_csv(
                 index=False
             ).encode("utf-8")
 
             st.download_button(
-                label="⬇️ Download Prediction Results",
+                label="Download Prediction Results",
                 data=csv_data,
-                file_name="churn_prediction_results.csv",
+                file_name="universal_churn_results.csv",
                 mime="text/csv"
             )
 
         except Exception as e:
             st.error(f"Prediction error: {e}")
-    
+
+     
 # -----------------------------------------
 # HISTORY PAGE
 # -----------------------------------------
@@ -1289,7 +1131,7 @@ elif page == "History":
 
     st.title("📜 Prediction History")
 
-    try:
+      try:
         history_df = get_company_predictions()
 
         if history_df.empty:
